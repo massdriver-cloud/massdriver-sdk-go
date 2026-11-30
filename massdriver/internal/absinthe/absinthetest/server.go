@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -31,12 +32,16 @@ type Server struct {
 	t        testing.TB
 	upgrader websocket.Upgrader
 
-	mu           sync.Mutex
-	dials        int
-	conns        map[*conn]bool
-	subs         map[string]*conn // live subscription ID → connection
-	order        []string         // subscription IDs in creation order
-	unsubscribed []string
+	mu               sync.Mutex
+	queries          map[string]string // subscription ID → its document
+	refuse           func(query string) bool
+	rejectDials      bool
+	ignoreHeartbeats bool
+	dials            int
+	conns            map[*conn]bool
+	subs             map[string]*conn // live subscription ID → connection
+	order            []string         // subscription IDs in creation order
+	unsubscribed     []string
 }
 
 type conn struct {
@@ -48,9 +53,10 @@ type conn struct {
 func NewServer(t testing.TB) *Server {
 	t.Helper()
 	s := &Server{
-		t:     t,
-		conns: map[*conn]bool{},
-		subs:  map[string]*conn{},
+		t:       t,
+		conns:   map[*conn]bool{},
+		subs:    map[string]*conn{},
+		queries: map[string]string{},
 	}
 	s.Server = httptest.NewServer(http.HandlerFunc(s.serve))
 	t.Cleanup(s.Close)
@@ -71,6 +77,23 @@ func (s *Server) WaitForSubscriptions(n int) []string {
 	var ids []string
 	s.waitFor(fmt.Sprintf("%d subscriptions", n), func() bool {
 		ids = slices.Clone(s.order)
+		return len(ids) >= n
+	})
+	return ids
+}
+
+// WaitForSubscriptionsTo waits until n subscriptions whose document
+// contains field have been created and returns their IDs in creation order.
+func (s *Server) WaitForSubscriptionsTo(field string, n int) []string {
+	s.t.Helper()
+	var ids []string
+	s.waitFor(fmt.Sprintf("%d %s subscriptions", n, field), func() bool {
+		ids = ids[:0]
+		for _, id := range s.order {
+			if strings.Contains(s.queries[id], field) {
+				ids = append(ids, id)
+			}
+		}
 		return len(ids) >= n
 	})
 	return ids
@@ -122,6 +145,53 @@ func (s *Server) Fail(id string) {
 	}
 }
 
+// FailControl sends phx_error on the control topic of every open
+// connection, as Phoenix does when the pod holding the channel shuts down.
+// The connections stay open.
+func (s *Server) FailControl() {
+	s.t.Helper()
+	s.mu.Lock()
+	conns := make([]*conn, 0, len(s.conns))
+	for c := range s.conns {
+		conns = append(conns, c)
+	}
+	for id, owner := range s.subs {
+		if slices.Contains(conns, owner) {
+			delete(s.subs, id)
+		}
+	}
+	s.mu.Unlock()
+	joinRef := "1"
+	for _, c := range conns {
+		if err := c.write(&joinRef, &joinRef, "__absinthe__:control", "phx_error", map[string]any{}); err != nil {
+			s.t.Fatalf("fail control: %v", err)
+		}
+	}
+}
+
+// Refuse makes the server reply with an error, instead of a subscription,
+// to each later subscription document for which refuse returns true.
+func (s *Server) Refuse(refuse func(query string) bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.refuse = refuse
+}
+
+// RejectDials makes the server turn down each later WebSocket upgrade
+// with 403, as it does for a bad token.
+func (s *Server) RejectDials() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.rejectDials = true
+}
+
+// IgnoreHeartbeats stops the server from replying to heartbeats.
+func (s *Server) IgnoreHeartbeats() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.ignoreHeartbeats = true
+}
+
 // Kill drops every open connection without a close frame, as a network
 // failure would.
 func (s *Server) Kill() {
@@ -169,6 +239,13 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	s.mu.Lock()
+	reject := s.rejectDials
+	s.mu.Unlock()
+	if reject {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return
+	}
 	ws, err := s.upgrader.Upgrade(w, r, nil)
 	if err != nil {
 		return
@@ -214,11 +291,31 @@ func (s *Server) handle(c *conn, body []byte) {
 
 	response := map[string]any{}
 	switch event {
-	case "doc":
+	case "heartbeat":
 		s.mu.Lock()
+		ignore := s.ignoreHeartbeats
+		s.mu.Unlock()
+		if ignore {
+			return
+		}
+	case "doc":
+		var doc struct {
+			Query string `json:"query"`
+		}
+		_ = json.Unmarshal(frame[4], &doc)
+		s.mu.Lock()
+		if s.refuse != nil && s.refuse(doc.Query) {
+			s.mu.Unlock()
+			_ = c.write(joinRef, ref, topic, "phx_reply", map[string]any{
+				"status":   "error",
+				"response": map[string]any{"errors": []map[string]any{{"message": "refused"}}},
+			})
+			return
+		}
 		id := fmt.Sprintf("__absinthe__:doc:%d", len(s.order)+1)
 		s.subs[id] = c
 		s.order = append(s.order, id)
+		s.queries[id] = doc.Query
 		s.mu.Unlock()
 		response["subscriptionId"] = id
 	case "unsubscribe":

@@ -224,8 +224,12 @@ if err := events.Err(); err != nil { log.Fatal(err) }
 
 Cancel `ctx` to stop a stream. The streams of one client share a single
 WebSocket: it opens with the first stream and closes when the last one
-ends. If it fails, every stream on it closes with the error, and the next
-stream opens a new WebSocket.
+ends. If it fails, as it does when the API restarts, every stream on it
+subscribes again on a new WebSocket and signals its `Resumed` channel.
+Items sent during the gap are lost, so read again whatever state you keep
+from the stream. `TailLogs` does this for you. A stream closes with the
+error when it cannot reconnect for two minutes or the server refuses the
+subscription.
 
 ## Testing
 
