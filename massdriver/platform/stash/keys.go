@@ -50,8 +50,8 @@ type Health struct {
 	// State is the word shown with the dot, from 1 to 64 characters.
 	State string `json:"state"`
 	// Color is a health color, such as [HealthBlue], or a hex color with
-	// 6 digits, such as "#1E90FF". When Color is empty, the UI picks the
-	// color that [KeyHealthV1] gives State.
+	// 6 digits, such as "#1E90FF". When Color is empty, the UI uses the
+	// color it shows for State under [KeyHealthV1].
 	Color string `json:"color,omitempty"`
 }
 
