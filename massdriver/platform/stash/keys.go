@@ -10,8 +10,11 @@ import (
 // one that is sensitive or on the wrong kind of scope.
 const (
 	// KeyHealthV1 is a TEXT key on an instance. Its value is the health,
-	// such as [HealthHealthy].
+	// such as [HealthHealthy]. New code uses [KeyHealthV2].
 	KeyHealthV1 = "md/v1/health"
+	// KeyHealthV2 is a JSON key on an instance. Its value is a [Health].
+	// When an instance has both health keys, the UI shows KeyHealthV2.
+	KeyHealthV2 = "md/v2/health"
 	// KeyUsageV1 is a JSON key on an instance. Its value is a [Usage].
 	KeyUsageV1 = "md/v1/usage"
 	// KeyTrafficV1 is a JSON key on the instance that sends the traffic.
@@ -24,12 +27,33 @@ const (
 )
 
 // Health values the Massdriver UI has colors for. [KeyHealthV1] takes any
-// string up to 64 characters.
+// string up to 64 characters. New code sets [KeyHealthV2] with a [Health].
 const (
 	HealthHealthy  = "healthy"
 	HealthDegraded = "degraded"
 	HealthDown     = "down"
 )
+
+// Health colors. [Health] Color also takes a hex color such as "#1E90FF".
+const (
+	HealthGreen  = "green"
+	HealthAmber  = "amber"
+	HealthRed    = "red"
+	HealthBlue   = "blue"
+	HealthPurple = "purple"
+	HealthGray   = "gray"
+)
+
+// Health is the value of [KeyHealthV2]: the state of an instance and the
+// color of its dot.
+type Health struct {
+	// State is the word shown with the dot, from 1 to 64 characters.
+	State string `json:"state"`
+	// Color is a health color, such as [HealthBlue], or a hex color with
+	// 6 digits, such as "#1E90FF". When Color is empty, the UI picks the
+	// color that [KeyHealthV1] gives State.
+	Color string `json:"color,omitempty"`
+}
 
 // Usage is the value of [KeyUsageV1]: how much of a limit is used. Max
 // must be greater than zero.
