@@ -2,12 +2,16 @@ package massdriver_test
 
 import (
 	"context"
+	"errors"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/massdriver-cloud/massdriver-sdk-go/massdriver"
+	"github.com/massdriver-cloud/massdriver-sdk-go/massdriver/internal/absinthe"
 	"github.com/massdriver-cloud/massdriver-sdk-go/massdriver/internal/absinthe/absinthetest"
+	"github.com/massdriver-cloud/massdriver-sdk-go/massdriver/internal/stream"
 	"github.com/massdriver-cloud/massdriver-sdk-go/massdriver/platform/stash"
 	"github.com/massdriver-cloud/massdriver-sdk-go/massdriver/streaming"
 )
@@ -127,7 +131,16 @@ func TestStreams_ServerCompletesOne(t *testing.T) {
 	}
 }
 
-func TestStreams_SocketDies(t *testing.T) {
+func waitResumed(t *testing.T, s *streaming.Stream[stash.Event]) {
+	t.Helper()
+	select {
+	case <-s.Resumed:
+	case <-time.After(5 * time.Second):
+		t.Fatalf("timed out waiting for the stream to resume (Err = %v)", s.Err())
+	}
+}
+
+func TestStreams_ResumeAfterTheConnectionDrops(t *testing.T) {
 	srv := absinthetest.NewServer(t)
 	c := newStreamingClient(t, srv)
 
@@ -136,20 +149,86 @@ func TestStreams_SocketDies(t *testing.T) {
 	srv.WaitForSubscriptions(2)
 
 	srv.Kill()
-	for name, s := range map[string]*streaming.Stream[stash.Event]{"first": first, "second": second} {
-		if err := waitClosed(t, s); err == nil {
-			t.Errorf("%s.Err = nil, want the socket's error", name)
-		}
-	}
+	waitResumed(t, first)
+	waitResumed(t, second)
 
-	third := subscribe(t.Context(), t, c)
-	ids := srv.WaitForSubscriptions(3)
+	ids := srv.WaitForSubscriptions(4)
 	if n := srv.Dials(); n != 2 {
-		t.Errorf("Dials = %d, want a new socket after the first died", n)
+		t.Errorf("Dials = %d, want both streams on one new socket", n)
 	}
 	srv.Push(ids[2], stashEvent("after-reconnect"))
-	if ev := receive(t, third); ev.Key != "after-reconnect" {
-		t.Errorf("third got %+v", ev)
+	srv.Push(ids[3], stashEvent("after-reconnect"))
+	for name, s := range map[string]*streaming.Stream[stash.Event]{"first": first, "second": second} {
+		if ev := receive(t, s); ev.Key != "after-reconnect" {
+			t.Errorf("%s got %+v", name, ev)
+		}
+	}
+}
+
+func TestStreams_ResumeAfterTheControlChannelFails(t *testing.T) {
+	srv := absinthetest.NewServer(t)
+	c := newStreamingClient(t, srv)
+
+	s := subscribe(t.Context(), t, c)
+	srv.WaitForSubscriptions(1)
+
+	srv.FailControl()
+	waitResumed(t, s)
+
+	ids := srv.WaitForSubscriptions(2)
+	srv.WaitForOpenConns(1)
+	srv.Push(ids[1], stashEvent("after-restart"))
+	if ev := receive(t, s); ev.Key != "after-restart" {
+		t.Errorf("got %+v", ev)
+	}
+}
+
+func TestStreams_EndWhenTheServerRefusesTheResubscribe(t *testing.T) {
+	srv := absinthetest.NewServer(t)
+	var docs atomic.Int32
+	srv.Refuse(func(string) bool { return docs.Add(1) > 1 })
+	c := newStreamingClient(t, srv)
+
+	s := subscribe(t.Context(), t, c)
+	srv.WaitForSubscriptions(1)
+
+	srv.FailControl()
+	if err := waitClosed(t, s); !errors.Is(err, absinthe.ErrRefused) {
+		t.Errorf("Err = %v, want ErrRefused", err)
+	}
+}
+
+func TestStreams_EndWhenReconnectingGivesUp(t *testing.T) {
+	window := stream.ReconnectWindow
+	stream.ReconnectWindow = 300 * time.Millisecond
+	t.Cleanup(func() { stream.ReconnectWindow = window })
+
+	srv := absinthetest.NewServer(t)
+	c := newStreamingClient(t, srv)
+
+	s := subscribe(t.Context(), t, c)
+	srv.WaitForSubscriptions(1)
+
+	srv.Close()
+	srv.Kill()
+	if err := waitClosed(t, s); !errors.Is(err, absinthe.ErrSocketClosed) {
+		t.Errorf("Err = %v, want the lost socket's error", err)
+	}
+}
+
+func TestStreams_ResumeWhenHeartbeatsGoUnanswered(t *testing.T) {
+	interval := absinthe.HeartbeatInterval
+	absinthe.HeartbeatInterval = 50 * time.Millisecond
+	t.Cleanup(func() { absinthe.HeartbeatInterval = interval })
+
+	srv := absinthetest.NewServer(t)
+	srv.IgnoreHeartbeats()
+	c := newStreamingClient(t, srv)
+
+	s := subscribe(t.Context(), t, c)
+	waitResumed(t, s)
+	if n := srv.Dials(); n < 2 {
+		t.Errorf("Dials = %d, want a new socket after heartbeats went unanswered", n)
 	}
 }
 

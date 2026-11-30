@@ -16,10 +16,31 @@ package streaming
 //
 // Err is nil when the caller cancelled the context or the server completed
 // the subscription, and the connection's error otherwise.
+//
+// A lost connection does not close C. The stream subscribes again on a new
+// connection and signals Resumed. Items the server sent while the
+// connection was down are not delivered, so a caller that keeps state from
+// the stream reads that state again when Resumed fires:
+//
+//	for {
+//	    select {
+//	    case ev, ok := <-stream.C:
+//	        // handle ev
+//	    case <-stream.Resumed:
+//	        // fetch what may have changed during the gap
+//	    }
+//	}
 type Stream[T any] struct {
 	// C yields each item. It closes when the context is cancelled, the
-	// server completes the subscription, or the connection fails.
+	// server completes or refuses the subscription, or the connection
+	// cannot be restored.
 	C <-chan T
+
+	// Resumed receives after the stream recovered from a lost connection.
+	// It holds at most one signal, so several recoveries between reads
+	// arrive as one. Nil for a stream that never resumes, such as one
+	// made with [New].
+	Resumed <-chan struct{}
 
 	err func() error
 }

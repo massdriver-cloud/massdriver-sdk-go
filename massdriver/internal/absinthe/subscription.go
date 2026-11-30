@@ -61,7 +61,7 @@ func (s *Socket) Subscribe(ctx context.Context, query string, variables map[stri
 		return nil, err
 	}
 	if resp.status != "ok" {
-		return nil, fmt.Errorf("absinthe subscribe: status=%s response=%s", resp.status, string(resp.response))
+		return nil, fmt.Errorf("%w: status=%s response=%s", ErrRefused, resp.status, string(resp.response))
 	}
 	if resp.route == nil {
 		return nil, fmt.Errorf("absinthe subscribe: server returned no subscriptionId (response=%s)", string(resp.response))

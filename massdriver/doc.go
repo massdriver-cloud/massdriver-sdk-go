@@ -228,8 +228,12 @@ subscription, the connection's error otherwise.
 
 The streams of one [Client] share a single WebSocket. It opens with the
 first stream and closes when the last one ends. Cancelling one stream's
-ctx closes only that stream. If the WebSocket fails, every stream on it
-closes with the error, and the next stream opens a new WebSocket.
+ctx closes only that stream. If the WebSocket fails, as it does when the
+API restarts, every stream on it subscribes again on a new WebSocket and
+signals its Resumed channel. Items sent during the gap are lost, so read
+again whatever state you keep from the stream. A stream closes with the
+error when it cannot reconnect for two minutes or the server refuses the
+subscription.
 
 # Stability
 

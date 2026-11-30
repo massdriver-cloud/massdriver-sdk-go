@@ -2,10 +2,16 @@ package deployments_test
 
 import (
 	"bytes"
+	"context"
+	"encoding/json"
 	"errors"
+	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/Khan/genqlient/graphql"
 
 	"github.com/massdriver-cloud/massdriver-sdk-go/massdriver/config"
 	"github.com/massdriver-cloud/massdriver-sdk-go/massdriver/gql/gqltest"
@@ -272,13 +278,105 @@ func TestTailLogs_EventsCompleteWhileRunning(t *testing.T) {
 	}
 }
 
-func TestTailLogs_SocketDies(t *testing.T) {
-	srv, _, _, done := startTailLogs(t)
+// fakeDeployment answers TailLogs' queries from mutable state, in any
+// order and any number of times.
+type fakeDeployment struct {
+	mu     sync.Mutex
+	status string
+	logs   []map[string]any
+}
+
+func (f *fakeDeployment) set(status string, logs ...map[string]any) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.status = status
+	f.logs = append(f.logs, logs...)
+}
+
+func (f *fakeDeployment) MakeRequest(_ context.Context, req *graphql.Request, resp *graphql.Response) error {
+	f.mu.Lock()
+	data := map[string]any{"deployment": map[string]any{"id": "dep-1", "status": f.status, "action": "PROVISION", "version": "1.2.3"}}
+	if req.OpName == "GetDeploymentLogs" {
+		data = map[string]any{"deployment": map[string]any{"id": "dep-1", "logs": slices.Clone(f.logs)}}
+	}
+	f.mu.Unlock()
+	body, err := json.Marshal(data)
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(body, resp.Data)
+}
+
+func waitFor(t *testing.T, cond func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for !cond() {
+		if time.Now().After(deadline) {
+			t.Fatal("timed out waiting for condition")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+func logBatch(ts, msg string) map[string]any {
+	return map[string]any{"timestamp": ts, "message": msg}
+}
+
+func startResumableTailLogs(t *testing.T) (*absinthetest.Server, *fakeDeployment, *syncBuffer, <-chan error) {
+	t.Helper()
+	srv := absinthetest.NewServer(t)
+	dep := &fakeDeployment{}
+	dep.set("RUNNING", logBatch("2026-05-08T10:00:00Z", "starting\n"))
+	c := &client.Client{
+		Config: config.Config{
+			OrganizationID: "my-org",
+			URL:            srv.URL,
+			Credentials:    config.Credentials{Method: config.AuthPAT, Secret: "mds_test"},
+		},
+		GQLv2: dep,
+	}
+	buf := &syncBuffer{}
+	done := make(chan error, 1)
+	go func() { done <- deployments.New(c).TailLogs(t.Context(), "dep-1", buf) }()
+	srv.WaitForSubscriptions(2)
+	return srv, dep, buf, done
+}
+
+func TestTailLogs_ResumesAndWritesTheMissedLogs(t *testing.T) {
+	srv, dep, buf, done := startResumableTailLogs(t)
+	srv.Push(srv.WaitForSubscriptionsTo("deploymentLogs(", 1)[0], map[string]any{"deploymentLogs": logBatch("2026-05-08T10:00:10Z", "planning\n")})
+	waitFor(t, func() bool { return strings.Contains(buf.String(), "planning") })
+	dep.set("RUNNING", logBatch("2026-05-08T10:00:10Z", "planning\n"), logBatch("2026-05-08T10:00:20Z", "missed\n"))
+
+	srv.FailControl()
+	logs := srv.WaitForSubscriptionsTo("deploymentLogs(", 2)[1]
+	events := srv.WaitForSubscriptionsTo("deploymentEvents(", 2)[1]
+	waitFor(t, func() bool { return strings.Contains(buf.String(), "missed") })
+	srv.Push(logs, map[string]any{"deploymentLogs": logBatch("2026-05-08T10:00:20Z", "missed\n")})
+	srv.Push(logs, map[string]any{"deploymentLogs": logBatch("2026-05-08T10:00:30Z", "Apply complete\n")})
+	waitFor(t, func() bool { return strings.Contains(buf.String(), "Apply complete") })
+	srv.Push(events, map[string]any{"deploymentEvents": map[string]any{"deployment": map[string]any{"id": "dep-1", "status": "COMPLETED"}}})
+
+	if err := waitResult(t, done); err != nil {
+		t.Fatalf("TailLogs: %v", err)
+	}
+	if got, want := buf.String(), "starting\nplanning\nmissed\nApply complete\n"; got != want {
+		t.Errorf("output = %q, want %q", got, want)
+	}
+}
+
+func TestTailLogs_ReturnsWhenTheDeploymentFinishedDuringTheGap(t *testing.T) {
+	srv, dep, buf, done := startResumableTailLogs(t)
+	dep.set("COMPLETED", logBatch("2026-05-08T10:00:30Z", "Apply complete\n"))
+	srv.Refuse(func(query string) bool { return strings.Contains(query, "deploymentLogs(") })
 
 	srv.Kill()
 
-	if err := waitResult(t, done); err == nil {
-		t.Error("TailLogs err = nil, want the socket's error")
+	if err := waitResult(t, done); err != nil {
+		t.Fatalf("TailLogs: %v", err)
+	}
+	if got, want := buf.String(), "starting\nApply complete\n"; got != want {
+		t.Errorf("output = %q, want %q", got, want)
 	}
 }
 

@@ -28,14 +28,18 @@ import (
 )
 
 const (
-	controlTopic      = "__absinthe__:control"
-	heartbeatTopic    = "phoenix"
-	heartbeatEvent    = "heartbeat"
-	heartbeatInterval = 30 * time.Second
-	replyTimeout      = 30 * time.Second
-	socketPath        = "/api/socket/websocket"
-	phoenixVsn        = "2.0.0"
+	controlTopic   = "__absinthe__:control"
+	heartbeatTopic = "phoenix"
+	heartbeatEvent = "heartbeat"
+	replyTimeout   = 30 * time.Second
+	socketPath     = "/api/socket/websocket"
+	phoenixVsn     = "2.0.0"
 )
+
+// HeartbeatInterval is how often the socket sends a Phoenix heartbeat. A
+// heartbeat still unanswered when the next one is due closes the socket,
+// so a connection that went silent is noticed within two intervals.
+var HeartbeatInterval = 30 * time.Second
 
 // Socket is an open Phoenix Channels connection that has joined Absinthe's
 // `__absinthe__:control` topic and can multiplex GraphQL subscriptions over
@@ -55,14 +59,26 @@ type Socket struct {
 	closed      bool
 	closeErr    error
 
+	heartbeatInterval time.Duration
+	heartbeatRef      atomic.Pointer[string] // ref of the unanswered heartbeat, nil once answered
+
 	closeConnOne sync.Once     // gates conn.Close so user-Close is idempotent
 	connCloseErr error         //   captured once for the caller
 	done         chan struct{} // closed when the read loop exits
 }
 
 // ErrSocketClosed is the end error of a subscription whose socket closed
-// without a transport error, for example when the server went away.
+// under it: the connection dropped, a heartbeat went unanswered, or the
+// server's control channel failed, as it does when the server restarts.
+// The cause, when there is one, is wrapped with it. A subscription that
+// ended this way can be opened again on a new socket.
 var ErrSocketClosed = errors.New("absinthe socket closed")
+
+// ErrRefused is wrapped by the error [Socket.Subscribe] returns when the
+// server replies to the subscription document with an error, for example
+// because the caller may not see the subject. Subscribing again gets the
+// same answer.
+var ErrRefused = errors.New("absinthe subscription refused")
 
 // subscriber routes one subscription's data frames. err is why the route
 // ended: nil when the client unsubscribed or the server completed the
@@ -108,6 +124,8 @@ func Dial(ctx context.Context, baseURL, token string) (*Socket, error) {
 		docRefs:     make(map[string]string),
 		subscribers: make(map[string]*subscriber),
 		done:        make(chan struct{}),
+
+		heartbeatInterval: HeartbeatInterval,
 	}
 	go s.readLoop()
 
@@ -266,6 +284,12 @@ func (s *Socket) dispatch(body []byte) {
 		if ref == nil {
 			return
 		}
+		if topic == heartbeatTopic {
+			if hb := s.heartbeatRef.Load(); hb != nil && *hb == *ref {
+				s.heartbeatRef.CompareAndSwap(hb, nil)
+			}
+			return
+		}
 		var p struct {
 			Status   string          `json:"status"`
 			Response json.RawMessage `json:"response"`
@@ -308,14 +332,17 @@ func (s *Socket) dispatch(body []byte) {
 		s.mu.Unlock()
 	case "phx_close":
 		if topic == controlTopic {
-			s.shutdown(fmt.Errorf("absinthe socket received %s on topic %s: %s", event, topic, string(payload)))
+			s.fail(fmt.Errorf("absinthe socket received %s on topic %s: %s", event, topic, string(payload)))
 			return
 		}
 		s.endSubscription(topic, nil)
 	case "phx_error":
 		err := fmt.Errorf("absinthe socket received %s on topic %s: %s", event, topic, string(payload))
 		if topic == controlTopic {
-			s.shutdown(err)
+			// The server's control channel is gone, and every subscription
+			// on this socket with it. The server sends this when the pod
+			// holding the channel shuts down.
+			s.fail(err)
 			return
 		}
 		s.endSubscription(topic, err)
@@ -323,18 +350,33 @@ func (s *Socket) dispatch(body []byte) {
 }
 
 func (s *Socket) heartbeatLoop() {
-	t := time.NewTicker(heartbeatInterval)
+	t := time.NewTicker(s.heartbeatInterval)
 	defer t.Stop()
 	for {
 		select {
 		case <-s.done:
 			return
 		case <-t.C:
+			if s.heartbeatRef.Load() != nil {
+				s.fail(fmt.Errorf("absinthe heartbeat: no reply within %s", s.heartbeatInterval))
+				return
+			}
 			ref := s.refID()
-			// Heartbeats use a nil join_ref. Don't wait for the reply.
+			s.heartbeatRef.Store(&ref)
+			// Heartbeats use a nil join_ref. The read loop clears
+			// heartbeatRef when the reply arrives.
 			_ = s.writeFrame(nil, &ref, heartbeatTopic, heartbeatEvent, nil)
 		}
 	}
+}
+
+// fail shuts the socket down with cause and closes the connection, so the
+// read loop ends and the server sees the client leave.
+func (s *Socket) fail(cause error) {
+	s.shutdown(cause)
+	s.closeConnOne.Do(func() {
+		s.connCloseErr = s.conn.Close()
+	})
 }
 
 func (s *Socket) shutdown(cause error) {
@@ -350,9 +392,9 @@ func (s *Socket) shutdown(cause error) {
 	pending := s.pending
 	s.pending = nil
 	s.docRefs = nil
-	subErr := s.closeErr
-	if subErr == nil {
-		subErr = ErrSocketClosed
+	subErr := ErrSocketClosed
+	if s.closeErr != nil {
+		subErr = fmt.Errorf("%w: %w", ErrSocketClosed, s.closeErr)
 	}
 	for _, sub := range s.subscribers {
 		sub.err = subErr
