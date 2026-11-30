@@ -235,7 +235,9 @@ func (s *Service) TailLogs(ctx context.Context, deploymentID string, w io.Writer
 func (s *Service) afterResume(ctx context.Context, deploymentID string, logs <-chan LogBatch, tw *tailWriter) (bool, error) {
 	deadline := time.Now().Add(resumeRetryWindow)
 	for attempt := 0; ; attempt++ {
-		dep, err := s.catchUpAndGet(ctx, deploymentID, tw)
+		attemptCtx, cancel := context.WithDeadline(ctx, deadline)
+		dep, err := s.catchUpAndGet(attemptCtx, deploymentID, tw)
+		cancel()
 		if err == nil {
 			return s.finishIfTerminal(ctx, dep, logs, tw)
 		}

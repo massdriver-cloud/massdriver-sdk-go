@@ -122,10 +122,11 @@ func Dial(ctx context.Context, baseURL, token string) (*Socket, error) {
 		_ = resp.Body.Close()
 	}
 	if err != nil {
-		if resp != nil && (resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusNotFound) {
+		if resp != nil && (resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden) {
 			// Phoenix rejects a bad or expired token here, and dialling
-			// again gets the same answer. Other statuses, such as a
-			// proxy's 429 or 502 during a rollout, are worth retrying.
+			// again gets the same answer. Other statuses, such as an
+			// ingress's 404, 429 or 502 during a rollout, are worth
+			// retrying.
 			return nil, fmt.Errorf("%w: absinthe dial: %w", ErrRefused, err)
 		}
 		return nil, fmt.Errorf("absinthe dial: %w", err)
