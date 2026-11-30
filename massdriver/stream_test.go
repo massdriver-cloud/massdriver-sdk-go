@@ -259,3 +259,17 @@ func TestStreams_ConcurrentSubscribe(t *testing.T) {
 		t.Errorf("Dials = %d, want 1", got)
 	}
 }
+
+func TestStreams_EndWhenTheServerRejectsTheReconnect(t *testing.T) {
+	srv := absinthetest.NewServer(t)
+	c := newStreamingClient(t, srv)
+
+	s := subscribe(t.Context(), t, c)
+	srv.WaitForSubscriptions(1)
+
+	srv.RejectDials()
+	srv.FailControl()
+	if err := waitClosed(t, s); !errors.Is(err, absinthe.ErrRefused) {
+		t.Errorf("Err = %v, want ErrRefused without waiting out the reconnect window", err)
+	}
+}

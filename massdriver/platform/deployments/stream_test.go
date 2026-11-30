@@ -284,6 +284,14 @@ type fakeDeployment struct {
 	mu     sync.Mutex
 	status string
 	logs   []map[string]any
+	// fail is how many of the next requests fail, as during an API restart.
+	fail int
+}
+
+func (f *fakeDeployment) failNext(n int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.fail = n
 }
 
 func (f *fakeDeployment) set(status string, logs ...map[string]any) {
@@ -295,6 +303,11 @@ func (f *fakeDeployment) set(status string, logs ...map[string]any) {
 
 func (f *fakeDeployment) MakeRequest(_ context.Context, req *graphql.Request, resp *graphql.Response) error {
 	f.mu.Lock()
+	if f.fail > 0 {
+		f.fail--
+		f.mu.Unlock()
+		return errors.New("502 Bad Gateway")
+	}
 	data := map[string]any{"deployment": map[string]any{"id": "dep-1", "status": f.status, "action": "PROVISION", "version": "1.2.3"}}
 	if req.OpName == "GetDeploymentLogs" {
 		data = map[string]any{"deployment": map[string]any{"id": "dep-1", "logs": slices.Clone(f.logs)}}
@@ -397,4 +410,19 @@ func (b *syncBuffer) String() string {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return b.buf.String()
+}
+
+func TestTailLogs_RetriesTheCatchUpWhileTheAPIRestarts(t *testing.T) {
+	srv, dep, buf, done := startResumableTailLogs(t)
+	dep.set("COMPLETED", logBatch("2026-05-08T10:00:30Z", "Apply complete\n"))
+	dep.failNext(2)
+
+	srv.FailControl()
+
+	if err := waitResult(t, done); err != nil {
+		t.Fatalf("TailLogs: %v", err)
+	}
+	if got, want := buf.String(), "starting\nApply complete\n"; got != want {
+		t.Errorf("output = %q, want %q", got, want)
+	}
 }

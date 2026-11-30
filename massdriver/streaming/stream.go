@@ -20,7 +20,9 @@ package streaming
 // A lost connection does not close C. The stream subscribes again on a new
 // connection and signals Resumed. Items the server sent while the
 // connection was down are not delivered, so a caller that keeps state from
-// the stream reads that state again when Resumed fires:
+// the stream reads that state again when Resumed fires. Items received
+// after the reconnect can arrive before the Resumed signal is read, so
+// what the caller reads back can overlap them:
 //
 //	for {
 //	    select {

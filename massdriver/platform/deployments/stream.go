@@ -63,6 +63,14 @@ const deploymentEventsSubscription = `subscription deploymentEvents($organizatio
 // already buffered locally.
 const drainGrace = 250 * time.Millisecond
 
+// resumeRetryWindow bounds how long [Service.TailLogs] retries reading the
+// logs and status after a reconnect, and resumeRetryBackoff is the wait
+// before each retry; its last entry repeats.
+var (
+	resumeRetryWindow  = 2 * time.Minute
+	resumeRetryBackoff = []time.Duration{250 * time.Millisecond, time.Second, 2 * time.Second, 5 * time.Second}
+)
+
 // StreamLogs opens a subscription for the named deployment's log stream.
 // Each [LogBatch] yielded on the returned stream is one provisioner flush —
 // the natural unit for live tailing.
@@ -219,15 +227,39 @@ func (s *Service) TailLogs(ctx context.Context, deploymentID string, w io.Writer
 // afterResume runs once a subscription has come back from a lost
 // connection. Batches and status changes sent during the gap never
 // arrived, so it writes the missing batches and reports done when the
-// deployment finished meanwhile.
+// deployment finished meanwhile. The API may still be restarting, so it
+// retries for [resumeRetryWindow] before it gives up.
 func (s *Service) afterResume(ctx context.Context, deploymentID string, logs <-chan LogBatch, tw *tailWriter) (bool, error) {
+	deadline := time.Now().Add(resumeRetryWindow)
+	for attempt := 0; ; attempt++ {
+		dep, err := s.catchUpAndGet(ctx, deploymentID, tw)
+		if err == nil {
+			return s.finishIfTerminal(ctx, dep, logs, tw)
+		}
+		wait := resumeRetryBackoff[min(attempt, len(resumeRetryBackoff)-1)]
+		if time.Now().Add(wait).After(deadline) {
+			return true, err
+		}
+		select {
+		case <-time.After(wait):
+		case <-ctx.Done():
+			return true, ctx.Err()
+		}
+	}
+}
+
+// catchUpAndGet writes the batches tw has not written and reads the
+// deployment.
+func (s *Service) catchUpAndGet(ctx context.Context, deploymentID string, tw *tailWriter) (*Deployment, error) {
 	if err := s.catchUp(ctx, deploymentID, tw); err != nil {
-		return true, err
+		return nil, err
 	}
-	dep, err := s.Get(ctx, deploymentID)
-	if err != nil {
-		return true, err
-	}
+	return s.Get(ctx, deploymentID)
+}
+
+// finishIfTerminal drains the in-transit batches and reports done when dep
+// has finished.
+func (s *Service) finishIfTerminal(ctx context.Context, dep *Deployment, logs <-chan LogBatch, tw *tailWriter) (bool, error) {
 	if !IsTerminal(dep.Status) {
 		return false, nil
 	}
@@ -265,7 +297,9 @@ type batchKey struct {
 func (t *tailWriter) write(b LogBatch) error {
 	h := fnv.New64a()
 	_, _ = io.WriteString(h, b.Message)
-	k := batchKey{timestamp: b.Timestamp.UnixNano(), length: len(b.Message), sum: h.Sum64()}
+	// Milliseconds, so the stream and the query agree whatever precision
+	// each one formats the timestamp with.
+	k := batchKey{timestamp: b.Timestamp.UnixMilli(), length: len(b.Message), sum: h.Sum64()}
 	if _, dup := t.seen[k]; dup {
 		return nil
 	}
@@ -284,8 +318,10 @@ func (s *Service) afterEventsEnded(ctx context.Context, deploymentID string, eve
 	if eventsErr != nil {
 		// The deployment may have finished while the events stream was
 		// failing, and then nothing is lost.
-		if done, err := s.afterResume(ctx, deploymentID, logs, tw); done && err == nil {
-			return nil
+		if dep, err := s.catchUpAndGet(ctx, deploymentID, tw); err == nil {
+			if done, err := s.finishIfTerminal(ctx, dep, logs, tw); done && err == nil {
+				return nil
+			}
 		}
 		return fmt.Errorf("events for deployment %s: %w", deploymentID, eventsErr)
 	}

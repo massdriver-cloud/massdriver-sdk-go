@@ -35,6 +35,7 @@ type Server struct {
 	mu               sync.Mutex
 	queries          map[string]string // subscription ID → its document
 	refuse           func(query string) bool
+	rejectDials      bool
 	ignoreHeartbeats bool
 	dials            int
 	conns            map[*conn]bool
@@ -176,6 +177,14 @@ func (s *Server) Refuse(refuse func(query string) bool) {
 	s.refuse = refuse
 }
 
+// RejectDials makes the server turn down each later WebSocket upgrade
+// with 403, as it does for a bad token.
+func (s *Server) RejectDials() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.rejectDials = true
+}
+
 // IgnoreHeartbeats stops the server from replying to heartbeats.
 func (s *Server) IgnoreHeartbeats() {
 	s.mu.Lock()
@@ -228,6 +237,13 @@ func (s *Server) waitFor(what string, cond func() bool) {
 func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path != "/api/socket/websocket" || r.URL.Query().Get("token") == "" {
 		http.NotFound(w, r)
+		return
+	}
+	s.mu.Lock()
+	reject := s.rejectDials
+	s.mu.Unlock()
+	if reject {
+		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}
 	ws, err := s.upgrader.Upgrade(w, r, nil)

@@ -74,10 +74,11 @@ type Socket struct {
 // ended this way can be opened again on a new socket.
 var ErrSocketClosed = errors.New("absinthe socket closed")
 
-// ErrRefused is wrapped by the error [Socket.Subscribe] returns when the
-// server replies to the subscription document with an error, for example
-// because the caller may not see the subject. Subscribing again gets the
-// same answer.
+// ErrRefused is wrapped by the error [Dial] returns when the server turns
+// down the connection, for example for a bad token, and by the error
+// [Socket.Subscribe] returns when the server replies to the subscription
+// document with an error, for example because the caller may not see the
+// subject. Trying again gets the same answer.
 var ErrRefused = errors.New("absinthe subscription refused")
 
 // subscriber routes one subscription's data frames. err is why the route
@@ -113,8 +114,13 @@ func Dial(ctx context.Context, baseURL, token string) (*Socket, error) {
 		return nil, err
 	}
 
-	conn, _, err := websocket.DefaultDialer.DialContext(ctx, wsURL, nil)
+	conn, resp, err := websocket.DefaultDialer.DialContext(ctx, wsURL, nil)
 	if err != nil {
+		if resp != nil && resp.StatusCode >= 400 && resp.StatusCode < 500 {
+			// Phoenix rejects a bad or expired token here, and dialling
+			// again gets the same answer.
+			return nil, fmt.Errorf("%w: absinthe dial: %w", ErrRefused, err)
+		}
 		return nil, fmt.Errorf("absinthe dial: %w", err)
 	}
 

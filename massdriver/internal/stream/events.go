@@ -89,8 +89,7 @@ func Frames[T any](
 	out := make(chan T, cap(sub.Data))
 	resumed := make(chan struct{}, 1)
 	window := ReconnectWindow
-	// end unsubscribes and releases the socket. Unsubscribing runs on its
-	// own context, since ctx may be what ended the stream.
+	// end unsubscribes and releases the socket.
 	end := func(sub *absinthe.Subscription, release func()) {
 		_ = sub.Close()
 		release()
@@ -167,7 +166,11 @@ func resubscribe(ctx context.Context, c *client.Client, query string, vars map[s
 		case <-ctx.Done():
 			return nil, nil, ctx.Err()
 		}
-		sub, release, err := c.Subscribe(ctx, query, vars)
+		// Bound one attempt by the deadline too: a dial plus its join
+		// reply can take far longer than the backoff.
+		attemptCtx, cancel := context.WithDeadline(ctx, deadline)
+		sub, release, err := c.Subscribe(attemptCtx, query, vars)
+		cancel()
 		if err == nil {
 			return sub, release, nil
 		}
