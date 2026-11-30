@@ -61,6 +61,10 @@ func (s *Socket) Subscribe(ctx context.Context, query string, variables map[stri
 		return nil, err
 	}
 	if resp.status != "ok" {
+		// Absinthe replies with an error only for the document itself:
+		// a failed authorization check, a missing subject, or an invalid
+		// query. A pod that is shutting down drops the control channel
+		// instead of replying.
 		return nil, fmt.Errorf("%w: status=%s response=%s", ErrRefused, resp.status, string(resp.response))
 	}
 	if resp.route == nil {

@@ -17,6 +17,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -116,9 +117,10 @@ func Dial(ctx context.Context, baseURL, token string) (*Socket, error) {
 
 	conn, resp, err := websocket.DefaultDialer.DialContext(ctx, wsURL, nil)
 	if err != nil {
-		if resp != nil && resp.StatusCode >= 400 && resp.StatusCode < 500 {
+		if resp != nil && (resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusNotFound) {
 			// Phoenix rejects a bad or expired token here, and dialling
-			// again gets the same answer.
+			// again gets the same answer. Other statuses, such as a
+			// proxy's 429 or 502 during a rollout, are worth retrying.
 			return nil, fmt.Errorf("%w: absinthe dial: %w", ErrRefused, err)
 		}
 		return nil, fmt.Errorf("absinthe dial: %w", err)

@@ -228,7 +228,8 @@ func (s *Service) TailLogs(ctx context.Context, deploymentID string, w io.Writer
 // connection. Batches and status changes sent during the gap never
 // arrived, so it writes the missing batches and reports done when the
 // deployment finished meanwhile. The API may still be restarting, so it
-// retries for [resumeRetryWindow] before it gives up.
+// retries for [resumeRetryWindow] before it gives up. The live batches
+// wait in the stream's buffer meanwhile.
 func (s *Service) afterResume(ctx context.Context, deploymentID string, logs <-chan LogBatch, tw *tailWriter) (bool, error) {
 	deadline := time.Now().Add(resumeRetryWindow)
 	for attempt := 0; ; attempt++ {
