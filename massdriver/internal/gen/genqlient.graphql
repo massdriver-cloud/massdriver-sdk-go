@@ -2265,6 +2265,8 @@ query GetOciRepo($organizationId: ID!, $id: ID!) {
 # @genqlient(for: "OciReposFilter.createdAt", omitempty: true, pointer: true)
 # @genqlient(for: "OciReposFilter.attributes", omitempty: true)
 # @genqlient(for: "OciReposFilter.search", omitempty: true)
+# @genqlient(for: "OciReposFilter.projectId", omitempty: true)
+# @genqlient(for: "OciReposFilter.viewer", omitempty: true, pointer: true)
 # @genqlient(for: "OciRepoNameFilter.eq", omitempty: true)
 # @genqlient(for: "OciRepoNameFilter.in", omitempty: true)
 # @genqlient(for: "OciRepoNameFilter.startsWith", omitempty: true)
