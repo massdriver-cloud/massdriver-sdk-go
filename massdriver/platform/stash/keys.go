@@ -9,12 +9,8 @@ import (
 // checks a well-known key's value against the widget's schema, and rejects
 // one that is sensitive or on the wrong kind of scope.
 const (
-	// KeyHealthV1 is a TEXT key on an instance. Its value is the health,
-	// such as [HealthHealthy]. New code uses [KeyHealthV2].
+	// KeyHealthV1 is a JSON key on an instance. Its value is a [Health].
 	KeyHealthV1 = "md/v1/health"
-	// KeyHealthV2 is a JSON key on an instance. Its value is a [Health].
-	// When an instance has both health keys, the UI shows KeyHealthV2.
-	KeyHealthV2 = "md/v2/health"
 	// KeyUsageV1 is a JSON key on an instance. Its value is a [Usage].
 	KeyUsageV1 = "md/v1/usage"
 	// KeyTrafficV1 is a JSON key on the instance that sends the traffic.
@@ -26,8 +22,8 @@ const (
 	KeyLinksV1 = "md/v1/links"
 )
 
-// Health values the Massdriver UI has colors for. [KeyHealthV1] takes any
-// string up to 64 characters. New code sets [KeyHealthV2] with a [Health].
+// Health states the Massdriver UI has colors for. [Health] State takes any
+// string up to 64 characters.
 const (
 	HealthHealthy  = "healthy"
 	HealthDegraded = "degraded"
@@ -44,14 +40,16 @@ const (
 	HealthGray   = "gray"
 )
 
-// Health is the value of [KeyHealthV2]: the state of an instance and the
+// Health is the value of [KeyHealthV1]: the state of an instance and the
 // color of its dot.
 type Health struct {
 	// State is the word shown with the dot, from 1 to 64 characters.
 	State string `json:"state"`
 	// Color is a health color, such as [HealthBlue], or a hex color with
-	// 6 digits, such as "#1E90FF". When Color is empty, the UI uses the
-	// color it shows for State under [KeyHealthV1].
+	// 6 digits, such as "#1E90FF". When Color is empty, the UI picks the
+	// color from State: green for healthy, ok and up; amber for degraded,
+	// warning and recovering; red for down, failed and error; gray for
+	// any other state.
 	Color string `json:"color,omitempty"`
 }
 
