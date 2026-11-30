@@ -3,6 +3,7 @@ package deployments
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"hash/fnv"
 	"io"
@@ -198,10 +199,11 @@ func (s *Service) TailLogs(ctx context.Context, deploymentID string, w io.Writer
 				// The server refuses a log subscription for a finished
 				// deployment, so one that finished while the connection was
 				// down ends the log stream here.
-				if done, err := s.afterResume(ctx, deploymentID, logs.C, tw); done && err == nil {
+				done, err := s.afterResume(ctx, deploymentID, logs.C, tw)
+				if done && err == nil {
 					return nil
 				}
-				return logsErr
+				return errors.Join(logsErr, err)
 			}
 			if werr := tw.write(batch); werr != nil {
 				return werr

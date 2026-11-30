@@ -116,6 +116,8 @@ func Dial(ctx context.Context, baseURL, token string) (*Socket, error) {
 	}
 
 	conn, resp, err := websocket.DefaultDialer.DialContext(ctx, wsURL, nil)
+	// After an upgrade the body is already drained; closing it is for
+	// the error responses.
 	if resp != nil {
 		_ = resp.Body.Close()
 	}
