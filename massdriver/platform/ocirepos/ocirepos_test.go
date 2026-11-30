@@ -179,6 +179,33 @@ func TestList_WithArtifactTypeFilter(t *testing.T) {
 	}
 }
 
+// The server rejects `projectId: ""` as an unknown project, and treats
+// `viewer: false` as "only repositories seen through a project grant", so a
+// filter must leave both keys off unless the caller asked for them.
+func TestList_FilterOmitsUnsetProjectAndViewer(t *testing.T) {
+	gqlClient := gqltest.NewClient(
+		gqltest.RespondWithData(map[string]any{
+			"ociRepos": map[string]any{"cursor": map[string]any{}, "items": []map[string]any{}},
+		}),
+	)
+
+	if _, err := types.Collect(newService(gqlClient).Iter(t.Context(), ocirepos.ListInput{
+		ArtifactType: ocirepos.ArtifactTypeBundle,
+	})); err != nil {
+		t.Fatalf("List: %v", err)
+	}
+
+	filter, ok := gqlClient.Requests()[0].Variables["filter"].(map[string]any)
+	if !ok {
+		t.Fatalf("filter = %v, want map", gqlClient.Requests()[0].Variables["filter"])
+	}
+	for _, key := range []string{"projectId", "viewer"} {
+		if v, present := filter[key]; present {
+			t.Errorf("filter.%s = %#v, want key absent", key, v)
+		}
+	}
+}
+
 func TestList_WithCreatedAtAndAttributesFilter(t *testing.T) {
 	gqlClient := gqltest.NewClient(
 		gqltest.RespondWithData(map[string]any{

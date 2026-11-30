@@ -28235,9 +28235,9 @@ type OciReposFilter struct {
 	// Full-text search across the repository name, readme, and changelog. Results are ranked by relevance unless you provide an explicit `sort`. For terms longer than 3 characters, name-prefix matches are also included. **Note:** pagination cursors returned by search results use offset-based pagination and are not interchangeable with cursors from non-search queries.
 	Search string `json:"search,omitempty"`
 	// Only repositories granted to this project. These are the bundles that can be added to the project. Returns `NOT_FOUND` when you cannot view the project.
-	ProjectId string `json:"projectId"`
+	ProjectId string `json:"projectId,omitempty"`
 	// `true` returns only repositories your own `repo:view` group policies match. `false` returns only repositories you see only through a grant to a project you can view, with no `repo:view` policy of yours matching them. When omitted, both are returned.
-	Viewer bool `json:"viewer"`
+	Viewer *bool `json:"viewer,omitempty"`
 }
 
 // GetArtifactType returns OciReposFilter.ArtifactType, and is useful for accessing the field via an interface.
@@ -28259,7 +28259,7 @@ func (v *OciReposFilter) GetSearch() string { return v.Search }
 func (v *OciReposFilter) GetProjectId() string { return v.ProjectId }
 
 // GetViewer returns OciReposFilter.Viewer, and is useful for accessing the field via an interface.
-func (v *OciReposFilter) GetViewer() bool { return v.Viewer }
+func (v *OciReposFilter) GetViewer() *bool { return v.Viewer }
 
 // Controls the sort order of the OCI repositories list.
 //
