@@ -116,6 +116,9 @@ func Dial(ctx context.Context, baseURL, token string) (*Socket, error) {
 	}
 
 	conn, resp, err := websocket.DefaultDialer.DialContext(ctx, wsURL, nil)
+	if resp != nil {
+		_ = resp.Body.Close()
+	}
 	if err != nil {
 		if resp != nil && (resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusNotFound) {
 			// Phoenix rejects a bad or expired token here, and dialling
