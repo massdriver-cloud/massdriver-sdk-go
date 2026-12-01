@@ -3530,7 +3530,6 @@ query GetViewer {
 
 # @genqlient(for: "AlphaStashScope.project", omitempty: true)
 # @genqlient(for: "AlphaStashScope.environment", omitempty: true)
-# @genqlient(for: "AlphaStashScope.component", omitempty: true)
 # @genqlient(for: "AlphaStashScope.instance", omitempty: true)
 # @genqlient(for: "AlphaStashScope.deployment", omitempty: true)
 query GetStashEntry(

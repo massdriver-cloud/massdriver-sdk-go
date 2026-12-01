@@ -114,6 +114,7 @@ func TestGet_InvalidScope(t *testing.T) {
 		scope stash.Scope
 	}{
 		{"unknown kind", stash.Scope{Kind: "organization", ID: "my-org"}},
+		{"component kind", stash.Scope{Kind: "component", ID: "api-db"}},
 		{"empty id", stash.Scope{Kind: stash.ScopeProject}},
 	}
 	for _, tc := range tests {
@@ -136,7 +137,6 @@ func TestScopeVariables(t *testing.T) {
 	}{
 		{stash.ScopeProject, "project"},
 		{stash.ScopeEnvironment, "environment"},
-		{stash.ScopeComponent, "component"},
 		{stash.ScopeInstance, "instance"},
 		{stash.ScopeDeployment, "deployment"},
 	}
@@ -300,12 +300,12 @@ func TestDelete(t *testing.T) {
 		"alphaDeleteStashEntry": payload(map[string]any{"key": "db/hostname"}),
 	}))
 
-	if err := newService(gqlClient).Delete(t.Context(), stash.Scope{Kind: stash.ScopeComponent, ID: "api-db"}, "db/hostname"); err != nil {
+	if err := newService(gqlClient).Delete(t.Context(), stash.Scope{Kind: stash.ScopeEnvironment, ID: "api-prod"}, "db/hostname"); err != nil {
 		t.Fatalf("Delete: %v", err)
 	}
 	vars := gqlClient.Requests()[0].Variables
 	scope, _ := vars["scope"].(map[string]any)
-	if scope["component"] != "api-db" || vars["key"] != "db/hostname" {
+	if scope["environment"] != "api-prod" || vars["key"] != "db/hostname" {
 		t.Errorf("vars = %v", vars)
 	}
 }

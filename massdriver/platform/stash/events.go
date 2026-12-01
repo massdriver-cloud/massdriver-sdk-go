@@ -46,9 +46,9 @@ const stashEventsSubscription = `subscription alphaStashEvents($organizationId: 
 }`
 
 // Subscribe streams the stash entries that are set or deleted in a project.
-// Without environmentID it covers the project, its environments, and its
-// components. With environmentID it also covers that environment's
-// instances and their deployments.
+// Without environmentID it covers the project and its environments. With
+// environmentID it also covers that environment's instances and their
+// deployments.
 //
 // An event's Entry is nil for a delete. A sensitive entry's Value is always
 // nil in an event; read it with [Service.Get]. A JSON entry's Data holds its
