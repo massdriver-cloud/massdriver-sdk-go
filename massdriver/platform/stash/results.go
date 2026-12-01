@@ -3,6 +3,7 @@ package stash
 import (
 	"fmt"
 	"regexp"
+	"strings"
 	"time"
 )
 
@@ -12,6 +13,8 @@ import (
 //
 // The per-step keys take the step name as a segment; build them with
 // [KeyStepV1], [KeyChangesV1], [KeyComplianceV1], and [KeyPolicyV1].
+// [KeyComplianceV1] also takes the scanner's name, so each scanner in a step
+// has its own entry.
 const (
 	// KeyVulnerabilitiesV1 is a JSON key on a deployment. Its value is a
 	// [Vulnerabilities].
@@ -43,9 +46,20 @@ func KeyStepV1(step string) (string, error) { return stepKey("step", step) }
 // KeyChangesV1 returns `md/v1/changes/<step>`, whose value is a [Changes].
 func KeyChangesV1(step string) (string, error) { return stepKey("changes", step) }
 
-// KeyComplianceV1 returns `md/v1/compliance/<step>`, whose value is a
-// [Compliance].
-func KeyComplianceV1(step string) (string, error) { return stepKey("compliance", step) }
+// KeyComplianceV1 returns `md/v1/compliance/<step>/<tool>`, whose value is a
+// [Compliance]. The tool is lowercased, so "Checkov" gives the same key as
+// "checkov".
+func KeyComplianceV1(step, tool string) (string, error) {
+	key, err := stepKey("compliance", step)
+	if err != nil {
+		return "", err
+	}
+	segment := strings.ToLower(tool)
+	if !stepPattern.MatchString(segment) {
+		return "", fmt.Errorf("invalid tool %q: use 1 to 63 letters, digits, _ and -, starting with a letter or digit", tool)
+	}
+	return key + "/" + segment, nil
+}
 
 // KeyPolicyV1 returns `md/v1/policy/<step>`, whose value is a [Policy].
 func KeyPolicyV1(step string) (string, error) { return stepKey("policy", step) }
@@ -63,6 +77,13 @@ type Severity struct {
 	High     int `json:"high"`
 	Medium   int `json:"medium"`
 	Low      int `json:"low"`
+}
+
+// Level counts findings by SARIF level. All three counts are sent.
+type Level struct {
+	Error   int `json:"error"`
+	Warning int `json:"warning"`
+	Note    int `json:"note"`
 }
 
 // StepAction is what a step did.
@@ -137,12 +158,14 @@ type ChangedResource struct {
 // Compliance is the value of [KeyComplianceV1]: findings from an IaC or
 // config scanner. Tool, Passed, and Failed are required.
 type Compliance struct {
-	Tool        string    `json:"tool"`
-	ToolVersion string    `json:"tool_version,omitempty"`
-	Passed      int       `json:"passed"`
-	Failed      int       `json:"failed"`
-	Skipped     *int      `json:"skipped,omitempty"`
-	Severity    *Severity `json:"severity,omitempty"`
+	Tool        string `json:"tool"`
+	ToolVersion string `json:"tool_version,omitempty"`
+	Passed      int    `json:"passed"`
+	Failed      int    `json:"failed"`
+	Skipped     *int   `json:"skipped,omitempty"`
+	Level       *Level `json:"level,omitempty"`
+	// Severity is only for scanners that report a security severity.
+	Severity *Severity `json:"severity,omitempty"`
 	// Blocking is true when the findings stop the deployment.
 	Blocking  *bool  `json:"blocking,omitempty"`
 	ReportURL string `json:"report_url,omitempty"`
