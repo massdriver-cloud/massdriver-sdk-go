@@ -17,14 +17,37 @@ func TestStepKeys(t *testing.T) {
 	}{
 		{"step", stash.KeyStepV1, "md/v1/step/src"},
 		{"changes", stash.KeyChangesV1, "md/v1/changes/src"},
-		{"compliance", stash.KeyComplianceV1, "md/v1/compliance/src"},
 		{"policy", stash.KeyPolicyV1, "md/v1/policy/src"},
+		{"inventory", stash.KeyStepInventoryV1, "md/v1/inventory/src"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			got, err := tc.key("src")
 			if err != nil || got != tc.want {
 				t.Errorf("got (%q, %v), want %q", got, err, tc.want)
+			}
+		})
+	}
+}
+
+func TestKeyComplianceV1(t *testing.T) {
+	tests := []struct {
+		step, tool string
+		want       string
+		ok         bool
+	}{
+		{"src", "checkov", "md/v1/compliance/src/checkov", true},
+		{"helm-chart", "kics_2", "md/v1/compliance/helm-chart/kics_2", true},
+		{"src", "", "", false},
+		{"src", "Checkov", "", false},
+		{"src", "checkov/v3", "", false},
+		{"", "checkov", "", false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.step+"/"+tc.tool, func(t *testing.T) {
+			got, err := stash.KeyComplianceV1(tc.step, tc.tool)
+			if (err == nil) != tc.ok || got != tc.want {
+				t.Errorf("got (%q, %v), want (%q, ok = %v)", got, err, tc.want, tc.ok)
 			}
 		})
 	}
@@ -59,6 +82,7 @@ func TestStepKeys_Segment(t *testing.T) {
 
 func TestJSONInput_Results(t *testing.T) {
 	at := time.Date(2026, 11, 27, 20, 3, 24, 0, time.UTC)
+	digest := "sha256:" + strings.Repeat("ab", 32)
 	tests := []struct {
 		name  string
 		value any
@@ -83,6 +107,38 @@ func TestJSONInput_Results(t *testing.T) {
 			"compliance",
 			stash.Compliance{Tool: "checkov", Passed: 36, Failed: 2, Skipped: types.Ptr(4), Severity: &stash.Severity{High: 1, Medium: 1}, Blocking: types.Ptr(false), ReportURL: "https://ci.example.com/r/1"},
 			`{"tool":"checkov","passed":36,"failed":2,"skipped":4,"severity":{"critical":0,"high":1,"medium":1,"low":0},"blocking":false,"report_url":"https://ci.example.com/r/1"}`,
+		},
+		{
+			"compliance with level and attestation",
+			stash.Compliance{Tool: "checkov", Passed: 142, Failed: 3, Level: &stash.Level{Error: 1, Warning: 2}, Attestation: &stash.Attestation{Digest: digest}},
+			`{"tool":"checkov","passed":142,"failed":3,"level":{"error":1,"warning":2,"note":0},"attestation":{"digest":"` + digest + `","verified":false}}`,
+		},
+		{
+			"provenance",
+			stash.Provenance{
+				Attestation:  stash.Attestation{Digest: digest, Verified: true, PredicateType: "https://slsa.dev/provenance/v1", SignedAt: at, Signer: "xo"},
+				Bundle:       stash.ProvenanceBundle{Repo: "aws-rds", Version: "1.4.0", Digest: digest},
+				Provisioners: []stash.ProvenanceProvisioner{{Step: "src", Image: "massdrivercloud/provisioner-opentofu:1.10", Digest: digest}},
+				Inputs:       []stash.ProvenanceInput{{Name: "params.json", Digest: digest}},
+			},
+			`{"attestation":{"digest":"` + digest + `","verified":true,"predicate_type":"https://slsa.dev/provenance/v1","signed_at":"2026-11-27T20:03:24Z","signer":"xo"},` +
+				`"bundle":{"repo":"aws-rds","version":"1.4.0","digest":"` + digest + `"},` +
+				`"provisioners":[{"step":"src","image":"massdrivercloud/provisioner-opentofu:1.10","digest":"` + digest + `"}],` +
+				`"inputs":[{"name":"params.json","digest":"` + digest + `"}]}`,
+		},
+		{
+			"inventory",
+			stash.Inventory{Tool: "opentofu", Resources: []stash.InventoryResource{
+				{Type: "aws_s3_bucket", Name: "logs", ID: "arn:aws:s3:::logs"},
+				{Type: "aws_iam_role", Name: "app", Key: "reader"},
+				{Type: "aws_subnet", Name: "private", Key: 0},
+			}},
+			`{"tool":"opentofu","resources":[{"type":"aws_s3_bucket","name":"logs","id":"arn:aws:s3:::logs"},{"type":"aws_iam_role","name":"app","key":"reader"},{"type":"aws_subnet","name":"private","key":0}]}`,
+		},
+		{
+			"empty inventory",
+			stash.Inventory{Resources: []stash.InventoryResource{}},
+			`{"resources":[]}`,
 		},
 		{
 			"policy",

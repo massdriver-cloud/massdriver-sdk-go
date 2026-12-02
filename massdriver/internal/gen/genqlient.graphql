@@ -460,6 +460,78 @@ query GetDeploymentLogs($organizationId: ID!, $id: UUID!) {
   }
 }
 
+# @genqlient(for: "AlphaAttestationsFilter.kind", omitempty: true, pointer: true)
+# @genqlient(for: "AlphaAttestationsFilter.step", omitempty: true, pointer: true)
+# @genqlient(for: "AlphaAttestationKindFilter.eq", omitempty: true)
+# @genqlient(for: "AlphaAttestationKindFilter.in", omitempty: true)
+# @genqlient(for: "StringFilter.eq", omitempty: true)
+# @genqlient(for: "StringFilter.in", omitempty: true)
+query ListDeploymentAttestations(
+  $organizationId: ID!,
+  $id: UUID!,
+  # @genqlient(omitempty: true, pointer: true)
+  $filter: AlphaAttestationsFilter,
+  # @genqlient(omitempty: true, pointer: true)
+  $cursor: Cursor,
+  # @genqlient(omitempty: true, pointer: true)
+  $findingsCursor: Cursor
+) {
+  deployment(organizationId: $organizationId, id: $id) {
+    id
+    alphaAttestations(filter: $filter, cursor: $cursor) {
+      cursor {
+        next
+        previous
+      }
+      items {
+        digest
+        kind
+        step
+        predicateType
+        statement
+        createdAt
+        signature {
+          verified
+        }
+        # @genqlient(pointer: true)
+        provenance {
+          # @genqlient(pointer: true)
+          bundle {
+            repo
+            version
+            digest
+          }
+          inputs {
+            name
+            digest
+          }
+        }
+        # @genqlient(pointer: true)
+        compliance {
+          tool
+          passed
+          failed
+          skipped
+          findings(cursor: $findingsCursor) {
+            cursor {
+              next
+              previous
+            }
+            items {
+              ruleId
+              level
+              file
+              line
+              message
+              planValue
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
 # @genqlient(for: "DeploymentsFilter.instanceId", omitempty: true, pointer: true)
 # @genqlient(for: "DeploymentsFilter.status", omitempty: true, pointer: true)
 # @genqlient(for: "DeploymentsFilter.action", omitempty: true, pointer: true)

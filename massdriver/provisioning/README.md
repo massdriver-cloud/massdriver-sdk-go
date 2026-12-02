@@ -46,6 +46,8 @@ injects into the provisioner container at deployment time.
 
 ## Packages
 
+- `attestations` — push in-toto attestations about the deployment and
+  its steps to the registry, as OCI referrers.
 - `deployments` — report deployment status back to the platform.
 - `resources` — read and write resources owned by the in-flight
   deployment.
