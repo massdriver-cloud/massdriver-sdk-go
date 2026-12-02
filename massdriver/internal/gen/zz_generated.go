@@ -1222,7 +1222,7 @@ var AllAlphaStashFormat = []AlphaStashFormat{
 
 // Alpha: this API can change or be removed at any time, without notice.
 //
-// The project, environment, component, instance, or deployment that owns a stash. Set exactly one field.
+// The project, environment, instance, or deployment that owns a stash. Set exactly one field.
 //
 // Each one has its own stash. A key set on an environment is not returned when you read the stash of an
 // instance in that environment.
@@ -1231,8 +1231,6 @@ type AlphaStashScope struct {
 	Project string `json:"project,omitempty"`
 	// An environment ID, for example `ecomm-prod`.
 	Environment string `json:"environment,omitempty"`
-	// A component ID, for example `ecomm-database`.
-	Component string `json:"component,omitempty"`
 	// An instance ID, for example `ecomm-prod-database`.
 	Instance string `json:"instance,omitempty"`
 	// A deployment ID (a UUID).
@@ -1244,9 +1242,6 @@ func (v *AlphaStashScope) GetProject() string { return v.Project }
 
 // GetEnvironment returns AlphaStashScope.Environment, and is useful for accessing the field via an interface.
 func (v *AlphaStashScope) GetEnvironment() string { return v.Environment }
-
-// GetComponent returns AlphaStashScope.Component, and is useful for accessing the field via an interface.
-func (v *AlphaStashScope) GetComponent() string { return v.Component }
 
 // GetInstance returns AlphaStashScope.Instance, and is useful for accessing the field via an interface.
 func (v *AlphaStashScope) GetInstance() string { return v.Instance }
@@ -1264,8 +1259,6 @@ const (
 	AlphaStashScopeKindProject AlphaStashScopeKind = "PROJECT"
 	// An environment.
 	AlphaStashScopeKindEnvironment AlphaStashScopeKind = "ENVIRONMENT"
-	// A component.
-	AlphaStashScopeKindComponent AlphaStashScopeKind = "COMPONENT"
 	// An instance.
 	AlphaStashScopeKindInstance AlphaStashScopeKind = "INSTANCE"
 	// A deployment.
@@ -1275,7 +1268,6 @@ const (
 var AllAlphaStashScopeKind = []AlphaStashScopeKind{
 	AlphaStashScopeKindProject,
 	AlphaStashScopeKindEnvironment,
-	AlphaStashScopeKindComponent,
 	AlphaStashScopeKindInstance,
 	AlphaStashScopeKindDeployment,
 }
@@ -10987,7 +10979,7 @@ func (v *DeleteStashEntryAlphaDeleteStashEntryAlphaStashEntryPayloadMessagesVali
 //
 // Alpha: this API can change or be removed at any time, without notice.
 //
-// A key and value stored on a project, environment, component, instance, or deployment. Massdriver stores the
+// A key and value stored on a project, environment, instance, or deployment. Massdriver stores the
 // value and returns it as written. It does not read the value or act on it.
 type DeleteStashEntryAlphaDeleteStashEntryAlphaStashEntryPayloadResultAlphaStashEntry struct {
 	// The entry's key. Letters, digits, and the characters `_`, `.`, `/`, and `-`.
@@ -19382,10 +19374,10 @@ func (v *GetServiceAccountServiceAccount) GetUpdatedAt() time.Time { return v.Up
 //
 // Alpha: this API can change or be removed at any time, without notice.
 //
-// A key and value stored on a project, environment, component, instance, or deployment. Massdriver stores the
+// A key and value stored on a project, environment, instance, or deployment. Massdriver stores the
 // value and returns it as written. It does not read the value or act on it.
 type GetStashEntryAlphaStashEntry struct {
-	// The project, environment, component, instance, or deployment that owns the entry.
+	// The project, environment, instance, or deployment that owns the entry.
 	Scope GetStashEntryAlphaStashEntryScopeAlphaStashScopeRef `json:"scope"`
 	// The entry's key. Letters, digits, and the characters `_`, `.`, `/`, and `-`.
 	Key string `json:"key"`
@@ -19534,7 +19526,7 @@ func (v *GetStashEntryAlphaStashEntry) __premarshalJSON() (*__premarshalGetStash
 //
 // Alpha: this API can change or be removed at any time, without notice.
 //
-// The project, environment, component, instance, or deployment that owns a stash.
+// The project, environment, instance, or deployment that owns a stash.
 type GetStashEntryAlphaStashEntryScopeAlphaStashScopeRef struct {
 	// The kind of entity.
 	Kind AlphaStashScopeKind `json:"kind"`
@@ -27379,10 +27371,10 @@ func (v *ListStashEntriesAlphaStashEntriesAlphaStashEntriesPageCursorPaginationC
 //
 // Alpha: this API can change or be removed at any time, without notice.
 //
-// A key and value stored on a project, environment, component, instance, or deployment. Massdriver stores the
+// A key and value stored on a project, environment, instance, or deployment. Massdriver stores the
 // value and returns it as written. It does not read the value or act on it.
 type ListStashEntriesAlphaStashEntriesAlphaStashEntriesPageItemsAlphaStashEntry struct {
-	// The project, environment, component, instance, or deployment that owns the entry.
+	// The project, environment, instance, or deployment that owns the entry.
 	Scope ListStashEntriesAlphaStashEntriesAlphaStashEntriesPageItemsAlphaStashEntryScopeAlphaStashScopeRef `json:"scope"`
 	// The entry's key. Letters, digits, and the characters `_`, `.`, `/`, and `-`.
 	Key string `json:"key"`
@@ -27549,7 +27541,7 @@ func (v *ListStashEntriesAlphaStashEntriesAlphaStashEntriesPageItemsAlphaStashEn
 //
 // Alpha: this API can change or be removed at any time, without notice.
 //
-// The project, environment, component, instance, or deployment that owns a stash.
+// The project, environment, instance, or deployment that owns a stash.
 type ListStashEntriesAlphaStashEntriesAlphaStashEntriesPageItemsAlphaStashEntryScopeAlphaStashScopeRef struct {
 	// The kind of entity.
 	Kind AlphaStashScopeKind `json:"kind"`
@@ -27620,10 +27612,10 @@ func (v *ListStashEntriesForScopesAlphaStashEntriesForScopesAlphaStashEntriesPag
 //
 // Alpha: this API can change or be removed at any time, without notice.
 //
-// A key and value stored on a project, environment, component, instance, or deployment. Massdriver stores the
+// A key and value stored on a project, environment, instance, or deployment. Massdriver stores the
 // value and returns it as written. It does not read the value or act on it.
 type ListStashEntriesForScopesAlphaStashEntriesForScopesAlphaStashEntriesPageItemsAlphaStashEntry struct {
-	// The project, environment, component, instance, or deployment that owns the entry.
+	// The project, environment, instance, or deployment that owns the entry.
 	Scope ListStashEntriesForScopesAlphaStashEntriesForScopesAlphaStashEntriesPageItemsAlphaStashEntryScopeAlphaStashScopeRef `json:"scope"`
 	// The entry's key. Letters, digits, and the characters `_`, `.`, `/`, and `-`.
 	Key string `json:"key"`
@@ -27790,7 +27782,7 @@ func (v *ListStashEntriesForScopesAlphaStashEntriesForScopesAlphaStashEntriesPag
 //
 // Alpha: this API can change or be removed at any time, without notice.
 //
-// The project, environment, component, instance, or deployment that owns a stash.
+// The project, environment, instance, or deployment that owns a stash.
 type ListStashEntriesForScopesAlphaStashEntriesForScopesAlphaStashEntriesPageItemsAlphaStashEntryScopeAlphaStashScopeRef struct {
 	// The kind of entity.
 	Kind AlphaStashScopeKind `json:"kind"`
@@ -27812,8 +27804,8 @@ func (v *ListStashEntriesForScopesAlphaStashEntriesForScopesAlphaStashEntriesPag
 type ListStashEntriesForScopesResponse struct {
 	// Alpha: this API can change or be removed at any time, without notice.
 	//
-	// List the entries in several stashes at once, ordered by key. Pass the project, environments, components,
-	// instances, and deployments that you show, up to 200. Every scope must be in the same project. Expired
+	// List the entries in several stashes at once, ordered by key. Pass the project, environments, instances,
+	// and deployments that you show, up to 200. Every scope must be in the same project. Expired
 	// entries are not returned.
 	//
 	// Sensitive entries are never returned, even when you have `stash:export`. Read a sensitive value with
@@ -28084,7 +28076,7 @@ func (v *ListWidgetsForScopesAlphaWidgetsForScopesAlphaWidgetsPageItemsAlphaWidg
 //
 // Alpha: this API can change or be removed at any time, without notice.
 //
-// The project, environment, component, instance, or deployment that owns a stash.
+// The project, environment, instance, or deployment that owns a stash.
 type ListWidgetsForScopesAlphaWidgetsForScopesAlphaWidgetsPageItemsAlphaWidgetRolledUpToAlphaStashScopeRef struct {
 	// The kind of entity.
 	Kind AlphaStashScopeKind `json:"kind"`
@@ -28107,7 +28099,7 @@ func (v *ListWidgetsForScopesAlphaWidgetsForScopesAlphaWidgetsPageItemsAlphaWidg
 //
 // Alpha: this API can change or be removed at any time, without notice.
 //
-// The project, environment, component, instance, or deployment that owns a stash.
+// The project, environment, instance, or deployment that owns a stash.
 type ListWidgetsForScopesAlphaWidgetsForScopesAlphaWidgetsPageItemsAlphaWidgetScopeAlphaStashScopeRef struct {
 	// The kind of entity.
 	Kind AlphaStashScopeKind `json:"kind"`
@@ -28129,8 +28121,8 @@ func (v *ListWidgetsForScopesAlphaWidgetsForScopesAlphaWidgetsPageItemsAlphaWidg
 type ListWidgetsForScopesResponse struct {
 	// Alpha: this API can change or be removed at any time, without notice.
 	//
-	// List the widgets of several stashes at once. Pass the project, environments, components, instances, and
-	// deployments that you show, up to 200. Every scope must be in the same project. You need `stash:view` on
+	// List the widgets of several stashes at once. Pass the project, environments, instances, and deployments
+	// that you show, up to 200. Every scope must be in the same project. You need `stash:view` on
 	// every scope.
 	//
 	// A widget is returned for each well-known key that is set with a value that matches its schema. When a scope
@@ -32546,10 +32538,10 @@ func (v *SetStashEntryAlphaSetStashEntryAlphaStashEntryPayloadMessagesValidation
 //
 // Alpha: this API can change or be removed at any time, without notice.
 //
-// A key and value stored on a project, environment, component, instance, or deployment. Massdriver stores the
+// A key and value stored on a project, environment, instance, or deployment. Massdriver stores the
 // value and returns it as written. It does not read the value or act on it.
 type SetStashEntryAlphaSetStashEntryAlphaStashEntryPayloadResultAlphaStashEntry struct {
-	// The project, environment, component, instance, or deployment that owns the entry.
+	// The project, environment, instance, or deployment that owns the entry.
 	Scope SetStashEntryAlphaSetStashEntryAlphaStashEntryPayloadResultAlphaStashEntryScopeAlphaStashScopeRef `json:"scope"`
 	// The entry's key. Letters, digits, and the characters `_`, `.`, `/`, and `-`.
 	Key string `json:"key"`
@@ -32716,7 +32708,7 @@ func (v *SetStashEntryAlphaSetStashEntryAlphaStashEntryPayloadResultAlphaStashEn
 //
 // Alpha: this API can change or be removed at any time, without notice.
 //
-// The project, environment, component, instance, or deployment that owns a stash.
+// The project, environment, instance, or deployment that owns a stash.
 type SetStashEntryAlphaSetStashEntryAlphaStashEntryPayloadResultAlphaStashEntryScopeAlphaStashScopeRef struct {
 	// The kind of entity.
 	Kind AlphaStashScopeKind `json:"kind"`
@@ -32741,11 +32733,11 @@ type SetStashEntryResponse struct {
 	// Set the value of a key in a stash. Setting a key that has a value replaces the value and every other setting
 	// of the entry.
 	//
-	// You need `stash:write` on the stash's entity: the project, environment, component, or instance, or the
+	// You need `stash:write` on the stash's entity: the project, environment, or instance, or the
 	// deployment's instance for a deployment's stash.
 	//
-	// A deployment's own credentials can set keys on that deployment and on its instance, environment, component,
-	// and project.
+	// A deployment's own credentials can set keys on that deployment and on its instance, environment, and
+	// project.
 	//
 	// The mutation fails when the key has an immutable entry that has not expired, or when the stash already has
 	// its maximum number of keys (1000 unless your installation sets another).

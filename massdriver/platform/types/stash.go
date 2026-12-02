@@ -8,7 +8,6 @@ type StashScopeKind string
 const (
 	StashScopeProject     StashScopeKind = "project"
 	StashScopeEnvironment StashScopeKind = "environment"
-	StashScopeComponent   StashScopeKind = "component"
 	StashScopeInstance    StashScopeKind = "instance"
 	StashScopeDeployment  StashScopeKind = "deployment"
 )
@@ -25,7 +24,7 @@ type StashScope struct {
 func (s StashScope) String() string { return string(s.Kind) + ":" + s.ID }
 
 // StashEntry is a key and value stored in one stash scope: a project,
-// environment, component, instance, or deployment.
+// environment, instance, or deployment.
 //
 // Value is nil when the entry is sensitive and the caller cannot write its
 // scope. When Format is JSON, Value is a JSON object and Data holds it

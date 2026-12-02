@@ -1,6 +1,6 @@
 // Package stash provides operations for the Massdriver stash: small keyed
 // values that scripts and deployments store in a project, environment,
-// component, instance, or deployment and read back later.
+// instance, or deployment and read back later.
 //
 // Stash is an alpha API that can change or be removed at any time.
 //
@@ -59,7 +59,6 @@ type ScopeKind = types.StashScopeKind
 const (
 	ScopeProject     = types.StashScopeProject
 	ScopeEnvironment = types.StashScopeEnvironment
-	ScopeComponent   = types.StashScopeComponent
 	ScopeInstance    = types.StashScopeInstance
 	ScopeDeployment  = types.StashScopeDeployment
 )
@@ -277,8 +276,6 @@ func toGenScope(scope Scope) (gen.AlphaStashScope, error) {
 		return gen.AlphaStashScope{Project: scope.ID}, nil
 	case ScopeEnvironment:
 		return gen.AlphaStashScope{Environment: scope.ID}, nil
-	case ScopeComponent:
-		return gen.AlphaStashScope{Component: scope.ID}, nil
 	case ScopeInstance:
 		return gen.AlphaStashScope{Instance: scope.ID}, nil
 	case ScopeDeployment:
