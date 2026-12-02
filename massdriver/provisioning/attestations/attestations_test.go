@@ -96,6 +96,9 @@ func TestPush_StepRepo(t *testing.T) {
 		t.Errorf("ArtifactType = %q, want %q", desc.ArtifactType, attestations.MediaTypeInToto)
 	}
 
+	if len(reg.manifests) != 1 {
+		t.Fatalf("pushed %d manifests, want only the attestation: %v", len(reg.manifests), keys(reg.manifests))
+	}
 	raw, ok := reg.manifests["acme/7f3c9a2e-5b1d-4c8e-9a0f-2d6e8b4c1a37/src@"+desc.Digest.String()]
 	if !ok {
 		t.Fatalf("manifest not pushed by digest to the step repo; pushed: %v", keys(reg.manifests))
@@ -132,6 +135,9 @@ func TestPush_DeploymentRepo(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatalf("Push: %v", err)
+	}
+	if len(reg.manifests) != 1 {
+		t.Fatalf("pushed %d manifests, want only the attestation: %v", len(reg.manifests), keys(reg.manifests))
 	}
 	if _, ok := reg.manifests["acme/7f3c9a2e-5b1d-4c8e-9a0f-2d6e8b4c1a37@"+desc.Digest.String()]; !ok {
 		t.Fatalf("manifest not pushed to the deployment repo; pushed: %v", keys(reg.manifests))

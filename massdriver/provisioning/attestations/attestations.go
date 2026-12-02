@@ -21,6 +21,7 @@ import (
 	ocispec "github.com/opencontainers/image-spec/specs-go/v1"
 	oras "oras.land/oras-go/v2"
 	"oras.land/oras-go/v2/errdef"
+	"oras.land/oras-go/v2/registry/remote"
 
 	"github.com/massdriver-cloud/massdriver-sdk-go/massdriver/internal/client"
 	"github.com/massdriver-cloud/massdriver-sdk-go/massdriver/platform/ocirepos"
@@ -77,7 +78,18 @@ func (s *Service) Target(step string) (oras.Target, error) {
 	if step != "" {
 		name += "/" + step
 	}
-	return s.repos.Target(name)
+	target, err := s.repos.Target(name)
+	if err != nil {
+		return nil, err
+	}
+	// The Massdriver registry serves the referrers API, so never fall back
+	// to pushing a referrers index under a sha256-<digest> tag.
+	if repo, ok := target.(*remote.Repository); ok {
+		if err := repo.SetReferrersCapability(true); err != nil {
+			return nil, fmt.Errorf("set referrers capability: %w", err)
+		}
+	}
+	return target, nil
 }
 
 // PushInput is one attestation to push.
