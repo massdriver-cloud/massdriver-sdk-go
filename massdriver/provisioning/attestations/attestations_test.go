@@ -26,6 +26,9 @@ type fakeRegistry struct {
 	blobs     map[string][]byte
 	manifests map[string][]byte // "<repo>@<digest>" -> manifest
 	auth      []string
+	// noDigestHeader leaves out Docker-Content-Digest, which registries need
+	// not send.
+	noDigestHeader bool
 }
 
 func newFakeRegistry(t *testing.T) (*fakeRegistry, *httptest.Server) {
@@ -48,7 +51,9 @@ func (f *fakeRegistry) serve(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case strings.HasSuffix(p, "/manifests/latest") && (r.Method == http.MethodGet || r.Method == http.MethodHead):
 		w.Header().Set("Content-Type", ocispec.MediaTypeImageManifest)
-		w.Header().Set("Docker-Content-Digest", digest.FromBytes(f.subject).String())
+		if !f.noDigestHeader {
+			w.Header().Set("Docker-Content-Digest", digest.FromBytes(f.subject).String())
+		}
 		w.Header().Set("Content-Length", strconv.Itoa(len(f.subject)))
 		if r.Method == http.MethodGet {
 			_, _ = w.Write(f.subject)
@@ -64,7 +69,9 @@ func (f *fakeRegistry) serve(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
 		repo, ref, _ := strings.Cut(p, "/manifests/")
 		f.manifests[repo+"@"+ref] = body
-		w.Header().Set("Docker-Content-Digest", digest.FromBytes(body).String())
+		if !f.noDigestHeader {
+			w.Header().Set("Docker-Content-Digest", digest.FromBytes(body).String())
+		}
 		w.WriteHeader(http.StatusCreated)
 	default:
 		w.WriteHeader(http.StatusNotFound)
@@ -123,6 +130,43 @@ func TestPush_StepRepo(t *testing.T) {
 		if a != "Basic ZGVwOnRvaw==" {
 			t.Errorf("Authorization = %q, want the deployment's basic auth", a)
 		}
+	}
+}
+
+func TestPush_NoDigestHeader(t *testing.T) {
+	reg, srv := newFakeRegistry(t)
+	reg.noDigestHeader = true
+
+	desc, err := newService(srv.URL).Push(t.Context(), attestations.PushInput{
+		Step:      "src",
+		MediaType: attestations.MediaTypeInToto,
+		Content:   []byte(`{"_type":"https://in-toto.io/Statement/v1"}`),
+	})
+	if err != nil {
+		t.Fatalf("Push: %v", err)
+	}
+	var m ocispec.Manifest
+	if err := json.Unmarshal(reg.manifests["acme/7f3c9a2e-5b1d-4c8e-9a0f-2d6e8b4c1a37/src@"+desc.Digest.String()], &m); err != nil {
+		t.Fatalf("decode manifest: %v", err)
+	}
+	if m.Subject == nil || m.Subject.Digest != digest.FromBytes(reg.subject) || m.Subject.Size != int64(len(reg.subject)) {
+		t.Errorf("subject = %+v, want the latest manifest's digest and size", m.Subject)
+	}
+}
+
+func TestSubject(t *testing.T) {
+	for name, noDigestHeader := range map[string]bool{"digest header": false, "no digest header": true} {
+		t.Run(name, func(t *testing.T) {
+			reg, srv := newFakeRegistry(t)
+			reg.noDigestHeader = noDigestHeader
+			desc, err := newService(srv.URL).Subject(t.Context(), "src")
+			if err != nil {
+				t.Fatalf("Subject: %v", err)
+			}
+			if desc.Digest != digest.FromBytes(reg.subject) || desc.MediaType != ocispec.MediaTypeImageManifest {
+				t.Errorf("Subject = %+v, want the latest manifest", desc)
+			}
+		})
 	}
 }
 

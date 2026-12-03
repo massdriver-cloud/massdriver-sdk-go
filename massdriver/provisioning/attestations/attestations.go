@@ -21,6 +21,7 @@ import (
 	ocispec "github.com/opencontainers/image-spec/specs-go/v1"
 	oras "oras.land/oras-go/v2"
 	"oras.land/oras-go/v2/errdef"
+	"oras.land/oras-go/v2/registry"
 	"oras.land/oras-go/v2/registry/remote"
 
 	"github.com/massdriver-cloud/massdriver-sdk-go/massdriver/internal/client"
@@ -123,9 +124,9 @@ func (s *Service) Push(ctx context.Context, input PushInput) (ocispec.Descriptor
 	if err != nil {
 		return ocispec.Descriptor{}, err
 	}
-	subject, err := repo.Resolve(ctx, SubjectTag)
+	subject, err := s.subject(ctx, repo, input.Step)
 	if err != nil {
-		return ocispec.Descriptor{}, fmt.Errorf("resolve attestation subject %s: %w", s.repoLabel(input.Step), err)
+		return ocispec.Descriptor{}, err
 	}
 
 	layer := ocispec.Descriptor{
@@ -146,6 +147,39 @@ func (s *Service) Push(ctx context.Context, input PushInput) (ocispec.Descriptor
 		return ocispec.Descriptor{}, fmt.Errorf("push attestation manifest to %s: %w", s.repoLabel(input.Step), err)
 	}
 	return manifest, nil
+}
+
+// Subject returns the descriptor of the deployment's manifest when step is
+// "", and of the step's manifest otherwise: the manifest the step's
+// attestations are about.
+func (s *Service) Subject(ctx context.Context, step string) (ocispec.Descriptor, error) {
+	repo, err := s.Target(step)
+	if err != nil {
+		return ocispec.Descriptor{}, err
+	}
+	return s.subject(ctx, repo, step)
+}
+
+// subject fetches the manifest tagged SubjectTag rather than only resolving
+// it, since a registry need not send the manifest's digest in a header, and
+// the digest can then only be computed from the manifest itself.
+func (s *Service) subject(ctx context.Context, target oras.Target, step string) (ocispec.Descriptor, error) {
+	fetcher, ok := target.(registry.ReferenceFetcher)
+	if !ok {
+		desc, err := target.Resolve(ctx, SubjectTag)
+		if err != nil {
+			return ocispec.Descriptor{}, fmt.Errorf("resolve attestation subject %s: %w", s.repoLabel(step), err)
+		}
+		return desc, nil
+	}
+	desc, rc, err := fetcher.FetchReference(ctx, SubjectTag)
+	if err != nil {
+		return ocispec.Descriptor{}, fmt.Errorf("resolve attestation subject %s: %w", s.repoLabel(step), err)
+	}
+	if err := rc.Close(); err != nil {
+		return ocispec.Descriptor{}, fmt.Errorf("resolve attestation subject %s: %w", s.repoLabel(step), err)
+	}
+	return desc, nil
 }
 
 func (s *Service) repoLabel(step string) string {
