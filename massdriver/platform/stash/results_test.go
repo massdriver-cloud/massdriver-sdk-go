@@ -17,7 +17,6 @@ func TestStepKeys(t *testing.T) {
 	}{
 		{"step", stash.KeyStepV1, "md/v1/step/src"},
 		{"changes", stash.KeyChangesV1, "md/v1/changes/src"},
-		{"compliance", stash.KeyComplianceV1, "md/v1/compliance/src"},
 		{"policy", stash.KeyPolicyV1, "md/v1/policy/src"},
 	}
 	for _, tc := range tests {
@@ -57,6 +56,37 @@ func TestStepKeys_Segment(t *testing.T) {
 	}
 }
 
+func TestKeyComplianceV1(t *testing.T) {
+	tests := []struct {
+		step, tool string
+		want       string
+		wantErr    string
+	}{
+		{"src", "checkov", "md/v1/compliance/src/checkov", ""},
+		{"src", "Checkov", "md/v1/compliance/src/checkov", ""},
+		{"src", "tfsec_v1-2", "md/v1/compliance/src/tfsec_v1-2", ""},
+		{"src", "", "", `invalid tool ""`},
+		{"src", "kube linter", "", `invalid tool "kube linter"`},
+		{"src", "trivy/config", "", `invalid tool "trivy/config"`},
+		{"src", strings.Repeat("a", 64), "", "invalid tool"},
+		{"Src", "checkov", "", `invalid step "Src"`},
+	}
+	for _, tc := range tests {
+		t.Run(tc.step+"/"+tc.tool, func(t *testing.T) {
+			got, err := stash.KeyComplianceV1(tc.step, tc.tool)
+			if tc.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+					t.Errorf("got (%q, %v), want error containing %q", got, err, tc.wantErr)
+				}
+				return
+			}
+			if err != nil || got != tc.want {
+				t.Errorf("got (%q, %v), want %q", got, err, tc.want)
+			}
+		})
+	}
+}
+
 func TestJSONInput_Results(t *testing.T) {
 	at := time.Date(2026, 11, 27, 20, 3, 24, 0, time.UTC)
 	tests := []struct {
@@ -83,6 +113,11 @@ func TestJSONInput_Results(t *testing.T) {
 			"compliance",
 			stash.Compliance{Tool: "checkov", Passed: 36, Failed: 2, Skipped: types.Ptr(4), Severity: &stash.Severity{High: 1, Medium: 1}, Blocking: types.Ptr(false), ReportURL: "https://ci.example.com/r/1"},
 			`{"tool":"checkov","passed":36,"failed":2,"skipped":4,"severity":{"critical":0,"high":1,"medium":1,"low":0},"blocking":false,"report_url":"https://ci.example.com/r/1"}`,
+		},
+		{
+			"compliance with SARIF levels",
+			stash.Compliance{Tool: "checkov", Passed: 36, Failed: 3, Level: &stash.Level{Error: 2, Note: 1}},
+			`{"tool":"checkov","passed":36,"failed":3,"level":{"error":2,"warning":0,"note":1}}`,
 		},
 		{
 			"policy",
