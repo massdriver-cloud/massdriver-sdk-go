@@ -168,6 +168,9 @@ func TestList_FilterByInstanceAndStatus(t *testing.T) {
 	if status["eq"] != "COMPLETED" {
 		t.Errorf("filter.status.eq = %v, want COMPLETED", status["eq"])
 	}
+	if len(filter) != 2 {
+		t.Errorf("filter = %v, want only instanceId and status", filter)
+	}
 }
 
 func TestList_AutoPaginates(t *testing.T) {
