@@ -187,6 +187,7 @@ query GetBundle($organizationId: ID!, $id: BundleId!) {
     dependencies {
       name
       required
+      cardinality
       resourceType {
         id
         name
@@ -465,6 +466,9 @@ query GetDeploymentLogs($organizationId: ID!, $id: UUID!) {
 # @genqlient(for: "DeploymentsFilter.action", omitempty: true, pointer: true)
 # @genqlient(for: "DeploymentsFilter.ociRepoName", omitempty: true, pointer: true)
 # @genqlient(for: "DeploymentsFilter.bundleId", omitempty: true, pointer: true)
+# @genqlient(for: "DeploymentsFilter.id", omitempty: true, pointer: true)
+# @genqlient(for: "DeploymentsFilter.createdAt", omitempty: true, pointer: true)
+# @genqlient(for: "DeploymentsFilter.compliance", omitempty: true, pointer: true)
 # @genqlient(for: "DeploymentStatusFilter.eq", omitempty: true)
 # @genqlient(for: "DeploymentStatusFilter.in", omitempty: true)
 # @genqlient(for: "DeploymentActionFilter.eq", omitempty: true)
@@ -1815,6 +1819,9 @@ query GetInstance($organizationId: ID!, $id: ID!) {
 # @genqlient(for: "InstancesFilter.status", omitempty: true, pointer: true)
 # @genqlient(for: "InstancesFilter.ociRepoName", omitempty: true, pointer: true)
 # @genqlient(for: "InstancesFilter.bundleId", omitempty: true, pointer: true)
+# @genqlient(for: "InstancesFilter.id", omitempty: true, pointer: true)
+# @genqlient(for: "InstancesFilter.deployments", omitempty: true, pointer: true)
+# @genqlient(for: "InstancesFilter.runtime", omitempty: true, pointer: true)
 # @genqlient(for: "InstancesFilter.paramDimension", omitempty: true)
 # @genqlient(for: "InstancesFilter.attributes", omitempty: true)
 # @genqlient(for: "IdFilter.eq", omitempty: true)

@@ -263,6 +263,9 @@ func TestList_FilterAndPaginate(t *testing.T) {
 	if status["eq"] != "PROVISIONED" {
 		t.Errorf("filter.status.eq = %v, want PROVISIONED", status["eq"])
 	}
+	if len(filter) != 2 {
+		t.Errorf("filter = %v, want only environmentId and status", filter)
+	}
 
 	// Page 2 must thread the cursor.
 	cursor, _ := reqs[1].Variables["cursor"].(map[string]any)

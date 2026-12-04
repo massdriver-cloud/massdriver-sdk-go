@@ -1751,6 +1751,21 @@ var AllAuditLogsSortField = []AuditLogsSortField{
 	AuditLogsSortFieldType,
 }
 
+// How many resources a bundle dependency takes.
+type BundleDependencyCardinality string
+
+const (
+	// The dependency takes exactly one resource.
+	BundleDependencyCardinalityOne BundleDependencyCardinality = "ONE"
+	// The dependency takes any number of resources of its type. The IaC receives a map from resource ID to resource.
+	BundleDependencyCardinalityMany BundleDependencyCardinality = "MANY"
+)
+
+var AllBundleDependencyCardinality = []BundleDependencyCardinality{
+	BundleDependencyCardinalityOne,
+	BundleDependencyCardinalityMany,
+}
+
 // Filter by a specific bundle version using the `name@version` composite identifier.
 //
 // Values use the same `BundleId` scalar accepted by the `bundle` query, so any of
@@ -10979,8 +10994,8 @@ func (v *DeleteStashEntryAlphaDeleteStashEntryAlphaStashEntryPayloadMessagesVali
 //
 // Alpha: this API can change or be removed at any time, without notice.
 //
-// A key and value stored on a project, environment, instance, or deployment. Massdriver stores the
-// value and returns it as written. It does not read the value or act on it.
+// A key and value stored on a project, environment, instance, or deployment. Massdriver stores the value and
+// returns it as written. It does not read the value or act on it.
 type DeleteStashEntryAlphaDeleteStashEntryAlphaStashEntryPayloadResultAlphaStashEntry struct {
 	// The entry's key. Letters, digits, and the characters `_`, `.`, `/`, and `-`.
 	Key string `json:"key"`
@@ -11192,6 +11207,41 @@ func (v *DeploymentActionFilter) GetEq() DeploymentAction { return v.Eq }
 // GetIn returns DeploymentActionFilter.In, and is useful for accessing the field via an interface.
 func (v *DeploymentActionFilter) GetIn() []DeploymentAction { return v.In }
 
+// Narrows deployments by the results of their compliance scans.
+type DeploymentComplianceFilter struct {
+	// Return only deployments whose compliance scans found failures that were not suppressed (`true`) or found none (`false`).
+	HasFailures bool `json:"hasFailures"`
+}
+
+// GetHasFailures returns DeploymentComplianceFilter.HasFailures, and is useful for accessing the field via an interface.
+func (v *DeploymentComplianceFilter) GetHasFailures() bool { return v.HasFailures }
+
+// Filter by deployment ID.
+//
+// Supports exact match, set membership, and prefix matching. Prefix matching finds a
+// deployment from the first few characters of its ID.
+//
+// ```graphql
+// { "id": { "startsWith": "3a0b" } }
+// ```
+type DeploymentIdFilter struct {
+	// Return only the deployment with this ID.
+	Eq string `json:"eq"`
+	// Return deployments whose ID matches any value in this list.
+	In []string `json:"in"`
+	// Return deployments whose ID begins with this prefix, ignoring case, e.g. `"3a0b"` matches `"3a0b9c1e-..."`. An empty string skips this filter.
+	StartsWith string `json:"startsWith"`
+}
+
+// GetEq returns DeploymentIdFilter.Eq, and is useful for accessing the field via an interface.
+func (v *DeploymentIdFilter) GetEq() string { return v.Eq }
+
+// GetIn returns DeploymentIdFilter.In, and is useful for accessing the field via an interface.
+func (v *DeploymentIdFilter) GetIn() []string { return v.In }
+
+// GetStartsWith returns DeploymentIdFilter.StartsWith, and is useful for accessing the field via an interface.
+func (v *DeploymentIdFilter) GetStartsWith() string { return v.StartsWith }
+
 // The current state of a deployment operation.
 //
 // Deployments created with `createDeployment` enter the lifecycle at `PENDING`.
@@ -11282,6 +11332,12 @@ type DeploymentsFilter struct {
 	OciRepoName *OciRepoNameFilter `json:"ociRepoName,omitempty"`
 	// Return only deployments stamped with a specific bundle version (`name@version`) or release channel (`name@~1`, `name@latest`). Each deployment carries the version it ran, so this surfaces the audit log of deploys of that exact release — even after the underlying instance has moved on.
 	BundleId *BundleIdFilter `json:"bundleId,omitempty"`
+	// Return only deployments with the specified ID(s) or ID prefix.
+	Id *DeploymentIdFilter `json:"id,omitempty"`
+	// Return only deployments created in this time range (UTC). Combine `gte` and `lte` for a range, or use `gt`/`lt` for open-ended bounds.
+	CreatedAt *DatetimeFilter `json:"createdAt,omitempty"`
+	// Return only deployments whose compliance scans match.
+	Compliance *DeploymentComplianceFilter `json:"compliance,omitempty"`
 }
 
 // GetInstanceId returns DeploymentsFilter.InstanceId, and is useful for accessing the field via an interface.
@@ -11298,6 +11354,15 @@ func (v *DeploymentsFilter) GetOciRepoName() *OciRepoNameFilter { return v.OciRe
 
 // GetBundleId returns DeploymentsFilter.BundleId, and is useful for accessing the field via an interface.
 func (v *DeploymentsFilter) GetBundleId() *BundleIdFilter { return v.BundleId }
+
+// GetId returns DeploymentsFilter.Id, and is useful for accessing the field via an interface.
+func (v *DeploymentsFilter) GetId() *DeploymentIdFilter { return v.Id }
+
+// GetCreatedAt returns DeploymentsFilter.CreatedAt, and is useful for accessing the field via an interface.
+func (v *DeploymentsFilter) GetCreatedAt() *DatetimeFilter { return v.CreatedAt }
+
+// GetCompliance returns DeploymentsFilter.Compliance, and is useful for accessing the field via an interface.
+func (v *DeploymentsFilter) GetCompliance() *DeploymentComplianceFilter { return v.Compliance }
 
 // Controls the sort order of the deployments list.
 //
@@ -11587,10 +11652,19 @@ type EventDestinationAdapter string
 const (
 	// POST each event to a URL as a CloudEvent (`application/cloudevents+json`), signed with [Standard Webhooks](https://www.standardwebhooks.com) headers.
 	EventDestinationAdapterHttp EventDestinationAdapter = "HTTP"
+	// Post each event to a Slack channel with your Slack app's bot token.
+	EventDestinationAdapterSlack EventDestinationAdapter = "SLACK"
+	// Create a ServiceNow record, such as an incident, for each event.
+	EventDestinationAdapterServiceNow EventDestinationAdapter = "SERVICE_NOW"
+	// Trigger a PagerDuty alert for each event with an Events API v2 integration key.
+	EventDestinationAdapterPagerDuty EventDestinationAdapter = "PAGER_DUTY"
 )
 
 var AllEventDestinationAdapter = []EventDestinationAdapter{
 	EventDestinationAdapterHttp,
+	EventDestinationAdapterSlack,
+	EventDestinationAdapterServiceNow,
+	EventDestinationAdapterPagerDuty,
 }
 
 // Whether a destination receives events.
@@ -11668,11 +11742,14 @@ const (
 	EventMetadataTypeString EventMetadataType = "STRING"
 	// A JSON boolean.
 	EventMetadataTypeBoolean EventMetadataType = "BOOLEAN"
+	// A JSON number with no fraction.
+	EventMetadataTypeInteger EventMetadataType = "INTEGER"
 )
 
 var AllEventMetadataType = []EventMetadataType{
 	EventMetadataTypeString,
 	EventMetadataTypeBoolean,
+	EventMetadataTypeInteger,
 }
 
 // Filter criteria for narrowing the event type catalog.
@@ -12269,7 +12346,7 @@ func (v *ForkEnvironmentForkEnvironmentEnvironmentPayloadResultEnvironment) __pr
 // ForkEnvironmentForkEnvironmentEnvironmentPayloadResultEnvironmentCostCostSummary includes the requested fields of the GraphQL type CostSummary.
 // The GraphQL type's documentation follows.
 //
-// Aggregated cloud-provider cost metrics for a project or environment.
+// Aggregated cloud-provider cost metrics for a project, environment, or instance.
 //
 // Cost data is sourced from your cloud provider's billing APIs and refreshed periodically.
 // Each metric is a `CostSample` containing an amount and currency. All four metrics are
@@ -12280,14 +12357,18 @@ func (v *ForkEnvironmentForkEnvironmentEnvironmentPayloadResultEnvironment) __pr
 // - **monthly_average** -- Average monthly spend across all available billing cycles.
 // - **last_day** -- Total spend for the most recent 24-hour period.
 // - **daily_average** -- Average daily spend over the last 7 days.
+//
+// Spend in different currencies is never converted or added together. `byCurrency` lists the
+// metrics for each currency. The four top-level metrics are the first `byCurrency` entry: the
+// currency with the largest last month total.
 type ForkEnvironmentForkEnvironmentEnvironmentPayloadResultEnvironmentCostCostSummary struct {
-	// Total cost for the most recent complete billing cycle.
+	// Total cost for the most recent complete billing cycle, in the currency with the largest last month total.
 	LastMonth ForkEnvironmentForkEnvironmentEnvironmentPayloadResultEnvironmentCostCostSummaryLastMonthCostSample `json:"lastMonth"`
-	// Average monthly cost across all available billing cycles.
+	// Average monthly cost across all available billing cycles, in the currency with the largest last month total.
 	MonthlyAverage ForkEnvironmentForkEnvironmentEnvironmentPayloadResultEnvironmentCostCostSummaryMonthlyAverageCostSample `json:"monthlyAverage"`
-	// Total cost for the most recent 24-hour period.
+	// Total cost for the most recent 24-hour period, in the currency with the largest last month total.
 	LastDay ForkEnvironmentForkEnvironmentEnvironmentPayloadResultEnvironmentCostCostSummaryLastDayCostSample `json:"lastDay"`
-	// Average daily cost over the last 7 days.
+	// Average daily cost over the last 7 days, in the currency with the largest last month total.
 	DailyAverage ForkEnvironmentForkEnvironmentEnvironmentPayloadResultEnvironmentCostCostSummaryDailyAverageCostSample `json:"dailyAverage"`
 }
 
@@ -13002,6 +13083,8 @@ type GetBundleBundleDependenciesBundleDependency struct {
 	Name string `json:"name"`
 	// When `true`, this dependency must be connected before the bundle can be deployed.
 	Required bool `json:"required"`
+	// How many resources this dependency takes. `ONE` takes exactly one resource. `MANY` takes any number of resources of the type, and the IaC receives a map from resource ID to resource.
+	Cardinality BundleDependencyCardinality `json:"cardinality"`
 	// The resource type this dependency accepts, resolved to the newest version its `versionConstraint` accepts. `null` if no published version of the type satisfies the range, or the field is not pinned to a resource type at all.
 	ResourceType GetBundleBundleDependenciesBundleDependencyResourceType `json:"resourceType"`
 }
@@ -13011,6 +13094,11 @@ func (v *GetBundleBundleDependenciesBundleDependency) GetName() string { return 
 
 // GetRequired returns GetBundleBundleDependenciesBundleDependency.Required, and is useful for accessing the field via an interface.
 func (v *GetBundleBundleDependenciesBundleDependency) GetRequired() bool { return v.Required }
+
+// GetCardinality returns GetBundleBundleDependenciesBundleDependency.Cardinality, and is useful for accessing the field via an interface.
+func (v *GetBundleBundleDependenciesBundleDependency) GetCardinality() BundleDependencyCardinality {
+	return v.Cardinality
+}
 
 // GetResourceType returns GetBundleBundleDependenciesBundleDependency.ResourceType, and is useful for accessing the field via an interface.
 func (v *GetBundleBundleDependenciesBundleDependency) GetResourceType() GetBundleBundleDependenciesBundleDependencyResourceType {
@@ -14223,7 +14311,7 @@ func (v *GetEnvironmentEnvironment) __premarshalJSON() (*__premarshalGetEnvironm
 // GetEnvironmentEnvironmentCostCostSummary includes the requested fields of the GraphQL type CostSummary.
 // The GraphQL type's documentation follows.
 //
-// Aggregated cloud-provider cost metrics for a project or environment.
+// Aggregated cloud-provider cost metrics for a project, environment, or instance.
 //
 // Cost data is sourced from your cloud provider's billing APIs and refreshed periodically.
 // Each metric is a `CostSample` containing an amount and currency. All four metrics are
@@ -14234,14 +14322,18 @@ func (v *GetEnvironmentEnvironment) __premarshalJSON() (*__premarshalGetEnvironm
 // - **monthly_average** -- Average monthly spend across all available billing cycles.
 // - **last_day** -- Total spend for the most recent 24-hour period.
 // - **daily_average** -- Average daily spend over the last 7 days.
+//
+// Spend in different currencies is never converted or added together. `byCurrency` lists the
+// metrics for each currency. The four top-level metrics are the first `byCurrency` entry: the
+// currency with the largest last month total.
 type GetEnvironmentEnvironmentCostCostSummary struct {
-	// Total cost for the most recent complete billing cycle.
+	// Total cost for the most recent complete billing cycle, in the currency with the largest last month total.
 	LastMonth GetEnvironmentEnvironmentCostCostSummaryLastMonthCostSample `json:"lastMonth"`
-	// Average monthly cost across all available billing cycles.
+	// Average monthly cost across all available billing cycles, in the currency with the largest last month total.
 	MonthlyAverage GetEnvironmentEnvironmentCostCostSummaryMonthlyAverageCostSample `json:"monthlyAverage"`
-	// Total cost for the most recent 24-hour period.
+	// Total cost for the most recent 24-hour period, in the currency with the largest last month total.
 	LastDay GetEnvironmentEnvironmentCostCostSummaryLastDayCostSample `json:"lastDay"`
-	// Average daily cost over the last 7 days.
+	// Average daily cost over the last 7 days, in the currency with the largest last month total.
 	DailyAverage GetEnvironmentEnvironmentCostCostSummaryDailyAverageCostSample `json:"dailyAverage"`
 }
 
@@ -15692,8 +15784,10 @@ type GetInstanceInstance struct {
 	ResolvedVersion string `json:"resolvedVersion"`
 	// The bundle version that was last successfully deployed to infrastructure.
 	//
-	// May differ from `resolvedVersion` if the version constraint has been updated
-	// but no deployment has occurred yet. Null if the instance has never been deployed.
+	// Plans, proposals, and deployments that have not finished or did not succeed
+	// do not change this value. May differ from `resolvedVersion` if the version
+	// constraint has been updated but no deployment has completed yet. Null if the
+	// instance has never been deployed or its infrastructure has been decommissioned.
 	DeployedVersion string `json:"deployedVersion"`
 	// The newest bundle version available that satisfies the version constraint
 	// and is newer than the version the instance is currently on.
@@ -15748,10 +15842,11 @@ type GetInstanceInstance struct {
 	Resources []GetInstanceInstanceResourcesInstanceResource `json:"resources"`
 	// Dependencies wired into this instance's bundle slots, sorted alphabetically by field.
 	//
-	// Each entry is one filled slot from the bundle's `connections_schema` along
-	// with the source object that filled it — a blueprint `Connection`, a
+	// Each entry is one resource wired into a slot from the bundle's dependencies,
+	// along with the source object that wired it — a blueprint `Connection`, a
 	// per-instance `RemoteReference`, or an `EnvironmentDefault` from the
-	// environment. Unfilled slots are not included.
+	// environment. A slot with cardinality `MANY` has one entry for each resource
+	// in its set, sorted by resource ID. Unfilled slots are not included.
 	Dependencies []GetInstanceInstanceDependenciesInstanceDependency `json:"dependencies"`
 }
 
@@ -16185,7 +16280,7 @@ func (v *GetInstanceInstanceComponent) __premarshalJSON() (*__premarshalGetInsta
 // GetInstanceInstanceCostCostSummary includes the requested fields of the GraphQL type CostSummary.
 // The GraphQL type's documentation follows.
 //
-// Aggregated cloud-provider cost metrics for a project or environment.
+// Aggregated cloud-provider cost metrics for a project, environment, or instance.
 //
 // Cost data is sourced from your cloud provider's billing APIs and refreshed periodically.
 // Each metric is a `CostSample` containing an amount and currency. All four metrics are
@@ -16196,14 +16291,18 @@ func (v *GetInstanceInstanceComponent) __premarshalJSON() (*__premarshalGetInsta
 // - **monthly_average** -- Average monthly spend across all available billing cycles.
 // - **last_day** -- Total spend for the most recent 24-hour period.
 // - **daily_average** -- Average daily spend over the last 7 days.
+//
+// Spend in different currencies is never converted or added together. `byCurrency` lists the
+// metrics for each currency. The four top-level metrics are the first `byCurrency` entry: the
+// currency with the largest last month total.
 type GetInstanceInstanceCostCostSummary struct {
-	// Total cost for the most recent complete billing cycle.
+	// Total cost for the most recent complete billing cycle, in the currency with the largest last month total.
 	LastMonth GetInstanceInstanceCostCostSummaryLastMonthCostSample `json:"lastMonth"`
-	// Average monthly cost across all available billing cycles.
+	// Average monthly cost across all available billing cycles, in the currency with the largest last month total.
 	MonthlyAverage GetInstanceInstanceCostCostSummaryMonthlyAverageCostSample `json:"monthlyAverage"`
-	// Total cost for the most recent 24-hour period.
+	// Total cost for the most recent 24-hour period, in the currency with the largest last month total.
 	LastDay GetInstanceInstanceCostCostSummaryLastDayCostSample `json:"lastDay"`
-	// Average daily cost over the last 7 days.
+	// Average daily cost over the last 7 days, in the currency with the largest last month total.
 	DailyAverage GetInstanceInstanceCostCostSummaryDailyAverageCostSample `json:"dailyAverage"`
 }
 
@@ -16333,6 +16432,9 @@ func (v *GetInstanceInstanceCostCostSummaryMonthlyAverageCostSample) GetCurrency
 // Dependencies are resources wired into this instance's bundle slots — either
 // through a blueprint connection, a per-instance remote-reference override, or
 // the environment's default for the resource type.
+//
+// A dependency with cardinality `MANY` takes a set of resources. It has one entry
+// for each resource in the set, and every entry has the same `field`.
 type GetInstanceInstanceDependenciesInstanceDependency struct {
 	// The input handle name that consumes this resource (e.g., `database`).
 	Field string `json:"field"`
@@ -16737,8 +16839,11 @@ func (v *GetInstanceInstanceDependenciesInstanceDependencyResourceResourceType) 
 // - `EnvironmentDefault` — no explicit wire was set, so the slot is filled
 // from the environment's default for this resource type.
 //
-// Per-instance `RemoteReference` overrides take priority over blueprint
-// `Connection`s, which take priority over `EnvironmentDefault`s.
+// For a dependency that takes one resource, per-instance `RemoteReference`
+// overrides take priority over blueprint `Connection`s, which take priority over
+// `EnvironmentDefault`s. A dependency that takes many resources gets a resource
+// from every `RemoteReference` and `Connection` into it, and never from an
+// `EnvironmentDefault`.
 type GetInstanceInstanceDependenciesInstanceDependencySource interface {
 	implementsGraphQLInterfaceGetInstanceInstanceDependenciesInstanceDependencySource()
 	// GetTypename returns the receiver's concrete GraphQL type-name (see interface doc for possible values).
@@ -17790,7 +17895,7 @@ type GetOrganizationSettingsOrganizationSettings struct {
 	DefaultBundleAccess OrganizationDefaultBundleAccess `json:"defaultBundleAccess"`
 	// Liquid template that names every provisioned cloud resource, e.g. `{{attrs.team}}-{{instance.id}}`. `null` means the default convention `{{instance.id}}-{{component.suffix}}`. The resolved name is burned into each instance when it is first created and does not change afterward.
 	NamingConvention string `json:"namingConvention"`
-	// Attribute keys whose values are sent to deployments as default tags. `managed-by` and `md-instance` are always sent.
+	// Attribute keys whose values are sent to deployments as default tags. `managed-by` and `md-instance` are always sent. Add `md-organization` to send the organization's identifier, which tells apart resources from organizations that deploy to the same cloud account.
 	DefaultTags []string `json:"defaultTags"`
 }
 
@@ -18174,7 +18279,7 @@ func (v *GetProjectProjectComponentsComponentOciRepo) GetReference() string { re
 // GetProjectProjectCostCostSummary includes the requested fields of the GraphQL type CostSummary.
 // The GraphQL type's documentation follows.
 //
-// Aggregated cloud-provider cost metrics for a project or environment.
+// Aggregated cloud-provider cost metrics for a project, environment, or instance.
 //
 // Cost data is sourced from your cloud provider's billing APIs and refreshed periodically.
 // Each metric is a `CostSample` containing an amount and currency. All four metrics are
@@ -18185,14 +18290,18 @@ func (v *GetProjectProjectComponentsComponentOciRepo) GetReference() string { re
 // - **monthly_average** -- Average monthly spend across all available billing cycles.
 // - **last_day** -- Total spend for the most recent 24-hour period.
 // - **daily_average** -- Average daily spend over the last 7 days.
+//
+// Spend in different currencies is never converted or added together. `byCurrency` lists the
+// metrics for each currency. The four top-level metrics are the first `byCurrency` entry: the
+// currency with the largest last month total.
 type GetProjectProjectCostCostSummary struct {
-	// Total cost for the most recent complete billing cycle.
+	// Total cost for the most recent complete billing cycle, in the currency with the largest last month total.
 	LastMonth GetProjectProjectCostCostSummaryLastMonthCostSample `json:"lastMonth"`
-	// Average monthly cost across all available billing cycles.
+	// Average monthly cost across all available billing cycles, in the currency with the largest last month total.
 	MonthlyAverage GetProjectProjectCostCostSummaryMonthlyAverageCostSample `json:"monthlyAverage"`
-	// Total cost for the most recent 24-hour period.
+	// Total cost for the most recent 24-hour period, in the currency with the largest last month total.
 	LastDay GetProjectProjectCostCostSummaryLastDayCostSample `json:"lastDay"`
-	// Average daily cost over the last 7 days.
+	// Average daily cost over the last 7 days, in the currency with the largest last month total.
 	DailyAverage GetProjectProjectCostCostSummaryDailyAverageCostSample `json:"dailyAverage"`
 }
 
@@ -19374,8 +19483,8 @@ func (v *GetServiceAccountServiceAccount) GetUpdatedAt() time.Time { return v.Up
 //
 // Alpha: this API can change or be removed at any time, without notice.
 //
-// A key and value stored on a project, environment, instance, or deployment. Massdriver stores the
-// value and returns it as written. It does not read the value or act on it.
+// A key and value stored on a project, environment, instance, or deployment. Massdriver stores the value and
+// returns it as written. It does not read the value or act on it.
 type GetStashEntryAlphaStashEntry struct {
 	// The project, environment, instance, or deployment that owns the entry.
 	Scope GetStashEntryAlphaStashEntryScopeAlphaStashScopeRef `json:"scope"`
@@ -19900,7 +20009,7 @@ type GetWidgetCatalogAlphaWidgetCatalogAlphaWidgetDefinition struct {
 	Scope AlphaStashScopeKind `json:"scope"`
 	// The format the key's value must be set with.
 	Format AlphaStashFormat `json:"format"`
-	// The JSON Schema (draft 2020-12) that the key's value must match. Its `$id` names the key, for example `https://schemas.massdriver.cloud/stash/md/v1/usage.json`.
+	// The JSON Schema (draft 2020-12) that the key's value must match. Its `$id` names the key, for example `https://schemas.massdriver.cloud/stash/md/v1/usage.json`. When widgets on different kinds of entity read one key with different schemas, each schema has its own `$id`, for example `https://schemas.massdriver.cloud/stash/md/v1/scorecard-rollup.json` for `project.scorecard` and `environment.scorecard`.
 	Schema map[string]any `json:"-"`
 	// The widget's inputs.
 	Inputs []GetWidgetCatalogAlphaWidgetCatalogAlphaWidgetDefinitionInputsAlphaWidgetInput `json:"inputs"`
@@ -20254,6 +20363,32 @@ var AllInstanceAlarmsSortField = []InstanceAlarmsSortField{
 	InstanceAlarmsSortFieldCreatedAt,
 }
 
+// Filter by instance ID.
+//
+// Supports exact match, set membership, and prefix matching. Prefix matching finds an
+// instance from the first few characters of its ID.
+//
+// ```graphql
+// { "id": { "startsWith": "ecomm-prod" } }
+// ```
+type InstanceIdFilter struct {
+	// Return only the instance with this ID.
+	Eq string `json:"eq"`
+	// Return instances whose ID matches any value in this list.
+	In []string `json:"in"`
+	// Return instances whose ID begins with this prefix, ignoring case, e.g. `"ecomm-prod"` matches `"ecomm-prod-db"`. An empty string skips this filter.
+	StartsWith string `json:"startsWith"`
+}
+
+// GetEq returns InstanceIdFilter.Eq, and is useful for accessing the field via an interface.
+func (v *InstanceIdFilter) GetEq() string { return v.Eq }
+
+// GetIn returns InstanceIdFilter.In, and is useful for accessing the field via an interface.
+func (v *InstanceIdFilter) GetIn() []string { return v.In }
+
+// GetStartsWith returns InstanceIdFilter.StartsWith, and is useful for accessing the field via an interface.
+func (v *InstanceIdFilter) GetStartsWith() string { return v.StartsWith }
+
 // The current lifecycle state of an instance.
 //
 // ```mermaid
@@ -20327,6 +20462,23 @@ type InstancesFilter struct {
 	OciRepoName *OciRepoNameFilter `json:"ociRepoName,omitempty"`
 	// Match by a specific bundle version (`name@version`) or release channel (`name@~1`, `name@latest`). Use `ociRepoName` instead to match every version of a bundle.
 	BundleId *BundleIdFilter `json:"bundleId,omitempty"`
+	// Match by instance ID, a list of IDs, or an ID prefix.
+	Id *InstanceIdFilter `json:"id,omitempty"`
+	// Match instances with at least one deployment that matches this filter, for
+	// example every instance that has deployed a bundle version, even if it has
+	// since moved to another version:
+	//
+	// ```graphql
+	// { "deployments": { "bundleId": { "eq": "aws-rds@1.2.0" } } }
+	// ```
+	Deployments *DeploymentsFilter `json:"deployments,omitempty"`
+	// Match instances whose infrastructure runs on a runtime: the application bundle
+	// from the instance's latest completed provision was built on a runtime version
+	// this value resolves to. Accepts the same forms as `bundleId`: `lambda` matches
+	// every runtime version, and `lambda@1.2.7` matches one.
+	// Instances that were never provisioned, or whose latest completed deployment
+	// decommissioned them, do not match.
+	Runtime *BundleIdFilter `json:"runtime,omitempty"`
 	// Filter by configuration parameter values. Each entry targets a specific param field; multiple entries are combined with AND.
 	ParamDimension []ParamDimensionFilter `json:"paramDimension,omitempty"`
 	// Match by effective attributes — the instance's own attributes plus those inherited from its component, environment, and project. Each entry targets one attribute key; multiple entries are combined with AND.
@@ -20347,6 +20499,15 @@ func (v *InstancesFilter) GetOciRepoName() *OciRepoNameFilter { return v.OciRepo
 
 // GetBundleId returns InstancesFilter.BundleId, and is useful for accessing the field via an interface.
 func (v *InstancesFilter) GetBundleId() *BundleIdFilter { return v.BundleId }
+
+// GetId returns InstancesFilter.Id, and is useful for accessing the field via an interface.
+func (v *InstancesFilter) GetId() *InstanceIdFilter { return v.Id }
+
+// GetDeployments returns InstancesFilter.Deployments, and is useful for accessing the field via an interface.
+func (v *InstancesFilter) GetDeployments() *DeploymentsFilter { return v.Deployments }
+
+// GetRuntime returns InstancesFilter.Runtime, and is useful for accessing the field via an interface.
+func (v *InstancesFilter) GetRuntime() *BundleIdFilter { return v.Runtime }
 
 // GetParamDimension returns InstancesFilter.ParamDimension, and is useful for accessing the field via an interface.
 func (v *InstancesFilter) GetParamDimension() []ParamDimensionFilter { return v.ParamDimension }
@@ -21491,7 +21652,7 @@ type ListDeploymentsResponse struct {
 	// List deployments across all projects and environments you have access to.
 	//
 	// Returns a cursor-paginated list, sorted by newest first by default. Use `filter`
-	// to narrow results by instance, status, or action type.
+	// to narrow results by deployment ID, creation time, instance, status, or action type.
 	//
 	// ```graphql
 	// query {
@@ -21738,7 +21899,7 @@ func (v *ListEnvironmentsEnvironmentsEnvironmentsPageItemsEnvironment) __premars
 // ListEnvironmentsEnvironmentsEnvironmentsPageItemsEnvironmentCostCostSummary includes the requested fields of the GraphQL type CostSummary.
 // The GraphQL type's documentation follows.
 //
-// Aggregated cloud-provider cost metrics for a project or environment.
+// Aggregated cloud-provider cost metrics for a project, environment, or instance.
 //
 // Cost data is sourced from your cloud provider's billing APIs and refreshed periodically.
 // Each metric is a `CostSample` containing an amount and currency. All four metrics are
@@ -21749,14 +21910,18 @@ func (v *ListEnvironmentsEnvironmentsEnvironmentsPageItemsEnvironment) __premars
 // - **monthly_average** -- Average monthly spend across all available billing cycles.
 // - **last_day** -- Total spend for the most recent 24-hour period.
 // - **daily_average** -- Average daily spend over the last 7 days.
+//
+// Spend in different currencies is never converted or added together. `byCurrency` lists the
+// metrics for each currency. The four top-level metrics are the first `byCurrency` entry: the
+// currency with the largest last month total.
 type ListEnvironmentsEnvironmentsEnvironmentsPageItemsEnvironmentCostCostSummary struct {
-	// Total cost for the most recent complete billing cycle.
+	// Total cost for the most recent complete billing cycle, in the currency with the largest last month total.
 	LastMonth ListEnvironmentsEnvironmentsEnvironmentsPageItemsEnvironmentCostCostSummaryLastMonthCostSample `json:"lastMonth"`
-	// Average monthly cost across all available billing cycles.
+	// Average monthly cost across all available billing cycles, in the currency with the largest last month total.
 	MonthlyAverage ListEnvironmentsEnvironmentsEnvironmentsPageItemsEnvironmentCostCostSummaryMonthlyAverageCostSample `json:"monthlyAverage"`
-	// Total cost for the most recent 24-hour period.
+	// Total cost for the most recent 24-hour period, in the currency with the largest last month total.
 	LastDay ListEnvironmentsEnvironmentsEnvironmentsPageItemsEnvironmentCostCostSummaryLastDayCostSample `json:"lastDay"`
-	// Average daily cost over the last 7 days.
+	// Average daily cost over the last 7 days, in the currency with the largest last month total.
 	DailyAverage ListEnvironmentsEnvironmentsEnvironmentsPageItemsEnvironmentCostCostSummaryDailyAverageCostSample `json:"dailyAverage"`
 }
 
@@ -22399,7 +22564,7 @@ func (v *ListEventDestinationAdaptersEventDestinationAdaptersEventDestinationAda
 // The GraphQL type's documentation follows.
 //
 // A way to send events. Use `configSchema` and `authSchema` to build the `config` and `auth` of
-// `createEventDestination`.
+// `createEventDestination`, and `configUiSchema` and `authUiSchema` to show them in a form.
 type ListEventDestinationAdaptersEventDestinationAdaptersEventDestinationAdaptersPageItemsEventDestinationAdapterInfo struct {
 	// The value to pass as `adapter`.
 	Id EventDestinationAdapter `json:"id"`
@@ -22561,6 +22726,8 @@ type ListEventDestinationAdaptersResponse struct {
 	// name
 	// configSchema
 	// authSchema
+	// configUiSchema
+	// authUiSchema
 	// signs
 	// }
 	// }
@@ -24079,8 +24246,10 @@ type ListInstancesInstancesInstancesPageItemsInstance struct {
 	ResolvedVersion string `json:"resolvedVersion"`
 	// The bundle version that was last successfully deployed to infrastructure.
 	//
-	// May differ from `resolvedVersion` if the version constraint has been updated
-	// but no deployment has occurred yet. Null if the instance has never been deployed.
+	// Plans, proposals, and deployments that have not finished or did not succeed
+	// do not change this value. May differ from `resolvedVersion` if the version
+	// constraint has been updated but no deployment has completed yet. Null if the
+	// instance has never been deployed or its infrastructure has been decommissioned.
 	DeployedVersion string `json:"deployedVersion"`
 	// The newest bundle version available that satisfies the version constraint
 	// and is newer than the version the instance is currently on.
@@ -24353,7 +24522,7 @@ func (v *ListInstancesInstancesInstancesPageItemsInstanceComponent) GetDescripti
 // ListInstancesInstancesInstancesPageItemsInstanceCostCostSummary includes the requested fields of the GraphQL type CostSummary.
 // The GraphQL type's documentation follows.
 //
-// Aggregated cloud-provider cost metrics for a project or environment.
+// Aggregated cloud-provider cost metrics for a project, environment, or instance.
 //
 // Cost data is sourced from your cloud provider's billing APIs and refreshed periodically.
 // Each metric is a `CostSample` containing an amount and currency. All four metrics are
@@ -24364,14 +24533,18 @@ func (v *ListInstancesInstancesInstancesPageItemsInstanceComponent) GetDescripti
 // - **monthly_average** -- Average monthly spend across all available billing cycles.
 // - **last_day** -- Total spend for the most recent 24-hour period.
 // - **daily_average** -- Average daily spend over the last 7 days.
+//
+// Spend in different currencies is never converted or added together. `byCurrency` lists the
+// metrics for each currency. The four top-level metrics are the first `byCurrency` entry: the
+// currency with the largest last month total.
 type ListInstancesInstancesInstancesPageItemsInstanceCostCostSummary struct {
-	// Total cost for the most recent complete billing cycle.
+	// Total cost for the most recent complete billing cycle, in the currency with the largest last month total.
 	LastMonth ListInstancesInstancesInstancesPageItemsInstanceCostCostSummaryLastMonthCostSample `json:"lastMonth"`
-	// Average monthly cost across all available billing cycles.
+	// Average monthly cost across all available billing cycles, in the currency with the largest last month total.
 	MonthlyAverage ListInstancesInstancesInstancesPageItemsInstanceCostCostSummaryMonthlyAverageCostSample `json:"monthlyAverage"`
-	// Total cost for the most recent 24-hour period.
+	// Total cost for the most recent 24-hour period, in the currency with the largest last month total.
 	LastDay ListInstancesInstancesInstancesPageItemsInstanceCostCostSummaryLastDayCostSample `json:"lastDay"`
-	// Average daily cost over the last 7 days.
+	// Average daily cost over the last 7 days, in the currency with the largest last month total.
 	DailyAverage ListInstancesInstancesInstancesPageItemsInstanceCostCostSummaryDailyAverageCostSample `json:"dailyAverage"`
 }
 
@@ -26056,7 +26229,7 @@ func (v *ListProjectsProjectsProjectsPageItemsProjectComponentsComponentOciRepo)
 // ListProjectsProjectsProjectsPageItemsProjectCostCostSummary includes the requested fields of the GraphQL type CostSummary.
 // The GraphQL type's documentation follows.
 //
-// Aggregated cloud-provider cost metrics for a project or environment.
+// Aggregated cloud-provider cost metrics for a project, environment, or instance.
 //
 // Cost data is sourced from your cloud provider's billing APIs and refreshed periodically.
 // Each metric is a `CostSample` containing an amount and currency. All four metrics are
@@ -26067,14 +26240,18 @@ func (v *ListProjectsProjectsProjectsPageItemsProjectComponentsComponentOciRepo)
 // - **monthly_average** -- Average monthly spend across all available billing cycles.
 // - **last_day** -- Total spend for the most recent 24-hour period.
 // - **daily_average** -- Average daily spend over the last 7 days.
+//
+// Spend in different currencies is never converted or added together. `byCurrency` lists the
+// metrics for each currency. The four top-level metrics are the first `byCurrency` entry: the
+// currency with the largest last month total.
 type ListProjectsProjectsProjectsPageItemsProjectCostCostSummary struct {
-	// Total cost for the most recent complete billing cycle.
+	// Total cost for the most recent complete billing cycle, in the currency with the largest last month total.
 	LastMonth ListProjectsProjectsProjectsPageItemsProjectCostCostSummaryLastMonthCostSample `json:"lastMonth"`
-	// Average monthly cost across all available billing cycles.
+	// Average monthly cost across all available billing cycles, in the currency with the largest last month total.
 	MonthlyAverage ListProjectsProjectsProjectsPageItemsProjectCostCostSummaryMonthlyAverageCostSample `json:"monthlyAverage"`
-	// Total cost for the most recent 24-hour period.
+	// Total cost for the most recent 24-hour period, in the currency with the largest last month total.
 	LastDay ListProjectsProjectsProjectsPageItemsProjectCostCostSummaryLastDayCostSample `json:"lastDay"`
-	// Average daily cost over the last 7 days.
+	// Average daily cost over the last 7 days, in the currency with the largest last month total.
 	DailyAverage ListProjectsProjectsProjectsPageItemsProjectCostCostSummaryDailyAverageCostSample `json:"dailyAverage"`
 }
 
@@ -27371,8 +27548,8 @@ func (v *ListStashEntriesAlphaStashEntriesAlphaStashEntriesPageCursorPaginationC
 //
 // Alpha: this API can change or be removed at any time, without notice.
 //
-// A key and value stored on a project, environment, instance, or deployment. Massdriver stores the
-// value and returns it as written. It does not read the value or act on it.
+// A key and value stored on a project, environment, instance, or deployment. Massdriver stores the value and
+// returns it as written. It does not read the value or act on it.
 type ListStashEntriesAlphaStashEntriesAlphaStashEntriesPageItemsAlphaStashEntry struct {
 	// The project, environment, instance, or deployment that owns the entry.
 	Scope ListStashEntriesAlphaStashEntriesAlphaStashEntriesPageItemsAlphaStashEntryScopeAlphaStashScopeRef `json:"scope"`
@@ -27612,8 +27789,8 @@ func (v *ListStashEntriesForScopesAlphaStashEntriesForScopesAlphaStashEntriesPag
 //
 // Alpha: this API can change or be removed at any time, without notice.
 //
-// A key and value stored on a project, environment, instance, or deployment. Massdriver stores the
-// value and returns it as written. It does not read the value or act on it.
+// A key and value stored on a project, environment, instance, or deployment. Massdriver stores the value and
+// returns it as written. It does not read the value or act on it.
 type ListStashEntriesForScopesAlphaStashEntriesForScopesAlphaStashEntriesPageItemsAlphaStashEntry struct {
 	// The project, environment, instance, or deployment that owns the entry.
 	Scope ListStashEntriesForScopesAlphaStashEntriesForScopesAlphaStashEntriesPageItemsAlphaStashEntryScopeAlphaStashScopeRef `json:"scope"`
@@ -27804,9 +27981,9 @@ func (v *ListStashEntriesForScopesAlphaStashEntriesForScopesAlphaStashEntriesPag
 type ListStashEntriesForScopesResponse struct {
 	// Alpha: this API can change or be removed at any time, without notice.
 	//
-	// List the entries in several stashes at once, ordered by key. Pass the project, environments, instances,
-	// and deployments that you show, up to 200. Every scope must be in the same project. Expired
-	// entries are not returned.
+	// List the entries in several stashes at once, ordered by key. Pass the project, environments, instances, and
+	// deployments that you show, up to 200. Every scope must be in the same project. Expired entries are not
+	// returned.
 	//
 	// Sensitive entries are never returned, even when you have `stash:export`. Read a sensitive value with
 	// `alphaStashEntry`. You need `stash:view` on every scope.
@@ -28122,8 +28299,7 @@ type ListWidgetsForScopesResponse struct {
 	// Alpha: this API can change or be removed at any time, without notice.
 	//
 	// List the widgets of several stashes at once. Pass the project, environments, instances, and deployments
-	// that you show, up to 200. Every scope must be in the same project. You need `stash:view` on
-	// every scope.
+	// that you show, up to 200. Every scope must be in the same project. You need `stash:view` on every scope.
 	//
 	// A widget is returned for each well-known key that is set with a value that matches its schema. When a scope
 	// has more than one version of a widget's key, the widget is returned from the highest version. Expired keys
@@ -30394,8 +30570,9 @@ func (v *RemoveInstanceSecretRemoveInstanceSecretInstanceSecretPayloadMessagesVa
 //
 // Metadata about an encrypted secret attached to an instance.
 //
-// Secrets are encrypted key-value pairs injected at deploy time. The API
-// never returns secret values -- only the name, fingerprint, and timestamps are exposed.
+// Secrets are encrypted key-value pairs injected at deploy time. Each organization's secrets are
+// encrypted with keys that belong only to that organization, and Massdriver replaces the keys every
+// week. The API never returns secret values -- only the name and timestamps are exposed.
 type RemoveInstanceSecretRemoveInstanceSecretInstanceSecretPayloadResultInstanceSecret struct {
 	// The secret's key name, used to reference it in deployment configuration.
 	Name string `json:"name"`
@@ -32168,8 +32345,9 @@ func (v *SetInstanceSecretSetInstanceSecretInstanceSecretPayloadMessagesValidati
 //
 // Metadata about an encrypted secret attached to an instance.
 //
-// Secrets are encrypted key-value pairs injected at deploy time. The API
-// never returns secret values -- only the name, fingerprint, and timestamps are exposed.
+// Secrets are encrypted key-value pairs injected at deploy time. Each organization's secrets are
+// encrypted with keys that belong only to that organization, and Massdriver replaces the keys every
+// week. The API never returns secret values -- only the name and timestamps are exposed.
 type SetInstanceSecretSetInstanceSecretInstanceSecretPayloadResultInstanceSecret struct {
 	// The secret's key name, used to reference it in deployment configuration.
 	Name string `json:"name"`
@@ -32538,8 +32716,8 @@ func (v *SetStashEntryAlphaSetStashEntryAlphaStashEntryPayloadMessagesValidation
 //
 // Alpha: this API can change or be removed at any time, without notice.
 //
-// A key and value stored on a project, environment, instance, or deployment. Massdriver stores the
-// value and returns it as written. It does not read the value or act on it.
+// A key and value stored on a project, environment, instance, or deployment. Massdriver stores the value and
+// returns it as written. It does not read the value or act on it.
 type SetStashEntryAlphaSetStashEntryAlphaStashEntryPayloadResultAlphaStashEntry struct {
 	// The project, environment, instance, or deployment that owns the entry.
 	Scope SetStashEntryAlphaSetStashEntryAlphaStashEntryPayloadResultAlphaStashEntryScopeAlphaStashScopeRef `json:"scope"`
@@ -32733,11 +32911,10 @@ type SetStashEntryResponse struct {
 	// Set the value of a key in a stash. Setting a key that has a value replaces the value and every other setting
 	// of the entry.
 	//
-	// You need `stash:write` on the stash's entity: the project, environment, or instance, or the
-	// deployment's instance for a deployment's stash.
+	// You need `stash:write` on the stash's entity: the project, environment, or instance, or the deployment's
+	// instance for a deployment's stash.
 	//
-	// A deployment's own credentials can set keys on that deployment and on its instance, environment, and
-	// project.
+	// A deployment's own credentials can set keys on that deployment and on its instance, environment, and project.
 	//
 	// The mutation fails when the key has an immutable entry that has not expired, or when the stash already has
 	// its maximum number of keys (1000 unless your installation sets another).
@@ -34016,7 +34193,7 @@ func (v *UpdateEnvironmentUpdateEnvironmentEnvironmentPayloadResultEnvironmentPr
 type UpdateEventDestinationInput struct {
 	// Replaces the current attributes. Attribute values that the event's entity must have had when the event happened. An event must have all of them. Pass `{}` to receive events of any attributes. For other logic, use the condition.
 	Attributes map[string]any `json:"-"`
-	// Replaces the current credentials. In the shape of the adapter's `authSchema` from `eventDestinationAdapters`. The API never returns them. Pass `null` to remove them.
+	// Replaces the current credentials. In the shape of the adapter's `authSchema` from `eventDestinationAdapters`. The API never returns them. They cannot be removed: to send events without credentials, delete the destination and create it again.
 	Auth map[string]any `json:"-"`
 	// A jq expression run on each CloudEvent that the event types and attributes select. The event is sent only when it outputs `true`. The CloudEvent's `data` holds the `entity`, its `attributes` (such as `md-environment`), and the event's `metadata`. It must finish within the install's timeout (1 second by default) and cannot use `import`, `include`, `module`, `modulemeta`, or `get_search_list`. Pass an empty string to remove the condition.
 	Condition *string `json:"condition,omitempty"`
@@ -35470,7 +35647,7 @@ func (v *UpdateOrganizationResponse) GetUpdateOrganization() UpdateOrganizationU
 type UpdateOrganizationSettingsInput struct {
 	// Access granted to new bundle repositories at creation. NONE keeps each new repository restricted until a grant is authored for it. ALL_PROJECTS automatically creates an org-wide repo:pull grant on each new bundle repository, making its bundles usable by every project. Changing this setting only affects repositories created afterwards.
 	DefaultBundleAccess OrganizationDefaultBundleAccess `json:"defaultBundleAccess,omitempty"`
-	// Attribute keys whose values are sent to deployments as default tags. Each key must apply to instances. managed-by and md-instance are always sent.
+	// Attribute keys whose values are sent to deployments as default tags. Each key must apply to instances, or be md-organization to send the organization's identifier. managed-by and md-instance are always sent.
 	DefaultTags *[]string `json:"defaultTags,omitempty"`
 	// Liquid template that names every provisioned cloud resource, composed from atoms such as {{org.id}}, {{project.id}}, {{environment.id}}, {{environment.local_id}}, {{instance.id}}, {{instance.local_id}}, {{component.id}}, {{component.name}}, {{component.suffix}}, and {{attrs.YOUR_KEY}} for any declared custom attribute. Built-in Liquid filters (downcase, replace, ...) are available. To keep names distinct per instance, the template must include {{instance.id}}, or {{component.id}} with an environment atom, or {{project.id}} with an environment atom and {{instance.local_id}}. Spaces are allowed; control characters are not. Send an empty string or null to use the default convention {{instance.id}}-{{component.suffix}}. The resolved name is burned into each instance at first creation and does not change afterward.
 	NamingConvention *string `json:"namingConvention,omitempty"`
@@ -35640,7 +35817,7 @@ type UpdateOrganizationSettingsUpdateOrganizationSettingsOrganizationPayloadResu
 	DefaultBundleAccess OrganizationDefaultBundleAccess `json:"defaultBundleAccess"`
 	// Liquid template that names every provisioned cloud resource, e.g. `{{attrs.team}}-{{instance.id}}`. `null` means the default convention `{{instance.id}}-{{component.suffix}}`. The resolved name is burned into each instance when it is first created and does not change afterward.
 	NamingConvention string `json:"namingConvention"`
-	// Attribute keys whose values are sent to deployments as default tags. `managed-by` and `md-instance` are always sent.
+	// Attribute keys whose values are sent to deployments as default tags. `managed-by` and `md-instance` are always sent. Add `md-organization` to send the organization's identifier, which tells apart resources from organizations that deploy to the same cloud account.
 	DefaultTags []string `json:"defaultTags"`
 }
 
@@ -41635,6 +41812,7 @@ query GetBundle ($organizationId: ID!, $id: BundleId!) {
 		dependencies {
 			name
 			required
+			cardinality
 			resourceType {
 				id
 				name
