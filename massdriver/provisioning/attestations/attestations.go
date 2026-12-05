@@ -108,8 +108,10 @@ type PushInput struct {
 }
 
 // Push pushes one attestation as a referrer of the deployment's or step's
-// manifest and returns the attestation manifest's descriptor. Pushing the
-// same attestation again returns the same descriptor.
+// manifest and returns the attestation manifest's descriptor. The manifest
+// records when it was pushed in "org.opencontainers.image.created", unless
+// Annotations sets it, so pushing the same attestation again adds another
+// referrer. With that annotation set, it returns the same descriptor.
 func (s *Service) Push(ctx context.Context, input PushInput) (ocispec.Descriptor, error) {
 	switch input.MediaType {
 	case MediaTypeInToto, MediaTypeDSSE, MediaTypeSigstoreBundle:

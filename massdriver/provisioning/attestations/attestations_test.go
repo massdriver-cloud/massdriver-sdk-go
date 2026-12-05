@@ -18,8 +18,8 @@ import (
 	"github.com/massdriver-cloud/massdriver-sdk-go/massdriver/provisioning/attestations"
 )
 
-// fakeRegistry serves one subject manifest per repo at `latest` and records
-// the blobs and manifests pushed to it.
+// fakeRegistry serves one subject manifest per repo at `latest`, unless
+// subject is nil, and records the blobs and manifests pushed to it.
 type fakeRegistry struct {
 	mu        sync.Mutex
 	subject   []byte
@@ -49,7 +49,7 @@ func (f *fakeRegistry) serve(w http.ResponseWriter, r *http.Request) {
 	f.auth = append(f.auth, r.Header.Get("Authorization"))
 	p := strings.TrimPrefix(r.URL.Path, "/v2/")
 	switch {
-	case strings.HasSuffix(p, "/manifests/latest") && (r.Method == http.MethodGet || r.Method == http.MethodHead):
+	case strings.HasSuffix(p, "/manifests/latest") && f.subject != nil && (r.Method == http.MethodGet || r.Method == http.MethodHead):
 		w.Header().Set("Content-Type", ocispec.MediaTypeImageManifest)
 		if !f.noDigestHeader {
 			w.Header().Set("Docker-Content-Digest", digest.FromBytes(f.subject).String())
@@ -185,6 +185,44 @@ func TestPush_DeploymentRepo(t *testing.T) {
 	}
 	if _, ok := reg.manifests["acme/7f3c9a2e-5b1d-4c8e-9a0f-2d6e8b4c1a37@"+desc.Digest.String()]; !ok {
 		t.Fatalf("manifest not pushed to the deployment repo; pushed: %v", keys(reg.manifests))
+	}
+}
+
+func TestPush_SameAttestation(t *testing.T) {
+	reg, srv := newFakeRegistry(t)
+	svc := newService(srv.URL)
+	input := attestations.PushInput{
+		Step:        "src",
+		MediaType:   attestations.MediaTypeInToto,
+		Content:     []byte(`{"_type":"https://in-toto.io/Statement/v1"}`),
+		Annotations: map[string]string{"org.opencontainers.image.created": "2026-12-01T00:00:00Z"},
+	}
+	first, err := svc.Push(t.Context(), input)
+	if err != nil {
+		t.Fatalf("Push: %v", err)
+	}
+	second, err := svc.Push(t.Context(), input)
+	if err != nil {
+		t.Fatalf("Push again: %v", err)
+	}
+	if first.Digest != second.Digest || len(reg.manifests) != 1 {
+		t.Errorf("pushed %v and %v as %d manifests, want one", first.Digest, second.Digest, len(reg.manifests))
+	}
+}
+
+func TestPush_NoSubject(t *testing.T) {
+	reg, srv := newFakeRegistry(t)
+	reg.subject = nil
+	_, err := newService(srv.URL).Push(t.Context(), attestations.PushInput{
+		Step:      "src",
+		MediaType: attestations.MediaTypeInToto,
+		Content:   []byte(`{}`),
+	})
+	if err == nil || !strings.Contains(err.Error(), "resolve attestation subject") {
+		t.Fatalf("Push = %v, want an error resolving the subject", err)
+	}
+	if len(reg.manifests) != 0 {
+		t.Errorf("pushed %v, want nothing", keys(reg.manifests))
 	}
 }
 
