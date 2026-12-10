@@ -23,6 +23,7 @@ import (
 
 	"github.com/massdriver-cloud/massdriver-sdk-go/massdriver/config"
 	"github.com/massdriver-cloud/massdriver-sdk-go/massdriver/internal/client"
+	"github.com/massdriver-cloud/massdriver-sdk-go/massdriver/provisioning/attestations"
 	"github.com/massdriver-cloud/massdriver-sdk-go/massdriver/provisioning/deployments"
 	"github.com/massdriver-cloud/massdriver-sdk-go/massdriver/provisioning/resources"
 )
@@ -32,8 +33,9 @@ import (
 type Client struct {
 	config Config
 
-	Resources   *resources.Service
-	Deployments *deployments.Service
+	Resources    *resources.Service
+	Deployments  *deployments.Service
+	Attestations *attestations.Service
 }
 
 // Config returns the resolved configuration this client uses. The
@@ -100,8 +102,9 @@ func NewClient(opts ...Option) (*Client, error) {
 	c := client.NewWithConfig(cfg, timeout)
 
 	return &Client{
-		config:      pcfg,
-		Resources:   resources.NewService(c),
-		Deployments: deployments.NewService(c),
+		config:       pcfg,
+		Resources:    resources.NewService(c),
+		Deployments:  deployments.NewService(c),
+		Attestations: attestations.NewService(c, pcfg.DeploymentID),
 	}, nil
 }

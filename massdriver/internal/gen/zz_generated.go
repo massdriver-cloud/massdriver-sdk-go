@@ -1158,6 +1158,58 @@ var AllAlarmStatus = []AlarmStatus{
 
 // Alpha: this API can change or be removed at any time, without notice.
 //
+// What an attestation records.
+type AlphaAttestationKind string
+
+const (
+	// How the deployment was made: its bundle and inputs. SLSA provenance v1, about the whole deployment.
+	AlphaAttestationKindProvenance AlphaAttestationKind = "PROVENANCE"
+	// The results of the security and compliance scans that ran on one step's plan.
+	AlphaAttestationKindCompliance AlphaAttestationKind = "COMPLIANCE"
+	// The cloud resources one step made.
+	AlphaAttestationKindInventory AlphaAttestationKind = "INVENTORY"
+)
+
+var AllAlphaAttestationKind = []AlphaAttestationKind{
+	AlphaAttestationKindProvenance,
+	AlphaAttestationKindCompliance,
+	AlphaAttestationKindInventory,
+}
+
+// Alpha: this API can change or be removed at any time, without notice.
+//
+// Filter by attestation kind.
+type AlphaAttestationKindFilter struct {
+	// Return only attestations of this kind.
+	Eq AlphaAttestationKind `json:"eq,omitempty"`
+	// Return attestations of any kind in this list.
+	In []AlphaAttestationKind `json:"in,omitempty"`
+}
+
+// GetEq returns AlphaAttestationKindFilter.Eq, and is useful for accessing the field via an interface.
+func (v *AlphaAttestationKindFilter) GetEq() AlphaAttestationKind { return v.Eq }
+
+// GetIn returns AlphaAttestationKindFilter.In, and is useful for accessing the field via an interface.
+func (v *AlphaAttestationKindFilter) GetIn() []AlphaAttestationKind { return v.In }
+
+// Alpha: this API can change or be removed at any time, without notice.
+//
+// Narrows a deployment's attestations. All filters are combined with AND.
+type AlphaAttestationsFilter struct {
+	// Return only attestations of these kinds.
+	Kind *AlphaAttestationKindFilter `json:"kind,omitempty"`
+	// Return only attestations about these steps. A step is named by its `path` in the bundle's `massdriver.yaml` `steps`, for example `src`.
+	Step *StringFilter `json:"step,omitempty"`
+}
+
+// GetKind returns AlphaAttestationsFilter.Kind, and is useful for accessing the field via an interface.
+func (v *AlphaAttestationsFilter) GetKind() *AlphaAttestationKindFilter { return v.Kind }
+
+// GetStep returns AlphaAttestationsFilter.Step, and is useful for accessing the field via an interface.
+func (v *AlphaAttestationsFilter) GetStep() *StringFilter { return v.Step }
+
+// Alpha: this API can change or be removed at any time, without notice.
+//
 // Set the value of a key in a stash. Setting a key that has a value replaces the value and every other setting of the entry.
 type AlphaSetStashEntryInput struct {
 	// TEXT stores any string. JSON requires a JSON object, and the entry's `data` field returns it parsed. Defaults to TEXT.
@@ -16982,6 +17034,10 @@ func (v *GetInstanceInstanceDependenciesInstanceDependencySourceEnvironmentDefau
 // instance's bundle's `connectionsSchema` — to the target resource. The override
 // takes priority over any blueprint-level Link on the same slot, and reverts to
 // the Link (or environment default) when removed.
+//
+// A dependency that the instance's bundle declares `many` takes one remote
+// reference per resource. Each one adds its resource to the dependency, beside
+// the resources that Links connect.
 type GetInstanceInstanceDependenciesInstanceDependencySourceRemoteReference struct {
 	Typename string `json:"__typename"`
 }
@@ -18741,7 +18797,7 @@ type GetResourceResource struct {
 	//
 	// Always includes `json` (the raw payload). Additional formats come from the resource
 	// type's `$md.export` declarations, which can render the payload as YAML or other
-	// templated outputs. Pass a returned format to `downloadArtifact` to retrieve the
+	// templated outputs. Pass a returned format as `format` to `exportResource` to retrieve the
 	// rendered content.
 	Formats []string `json:"formats"`
 	// The resource's structured payload. Fields marked `$md.sensitive` in the resource type's
@@ -19492,7 +19548,7 @@ type GetStashEntryAlphaStashEntry struct {
 	Key string `json:"key"`
 	// A human-readable name for the entry, shown in the Massdriver UI. Null when the entry has no label. The label is not encrypted and is returned even when the entry is sensitive, so do not put secrets in it.
 	Label string `json:"label"`
-	// The value exactly as it was written. Null when the entry is sensitive and you cannot change this stash.
+	// The value exactly as it was written. Null when the entry is sensitive and you lack `stash:export` on it.
 	Value *string `json:"value"`
 	// The value parsed as a JSON object when the format is `JSON`. Null for `TEXT` entries.
 	Data map[string]any `json:"-"`
@@ -19500,7 +19556,7 @@ type GetStashEntryAlphaStashEntry struct {
 	Format AlphaStashFormat `json:"format"`
 	// When true, the key cannot be set again until the entry expires or is deleted.
 	Immutable bool `json:"immutable"`
-	// When true, the value is encrypted and is returned only to callers who can change this stash.
+	// When true, the value is encrypted and returned only to callers with `stash:export` on this stash.
 	Sensitive bool `json:"sensitive"`
 	// When the entry expires (UTC). Null when the entry does not expire.
 	ExpiresAt time.Time `json:"expiresAt"`
@@ -19777,7 +19833,7 @@ func (v *GetViewerResponse) __premarshalJSON() (*__premarshalGetViewerResponse, 
 // id
 // email
 // firstName
-// organizations { data { id name } }
+// organizations { items { id name } }
 // }
 // ... on ServiceAccountViewer {
 // id
@@ -21465,6 +21521,505 @@ type ListComponentsResponse struct {
 
 // GetProject returns ListComponentsResponse.Project, and is useful for accessing the field via an interface.
 func (v *ListComponentsResponse) GetProject() ListComponentsProject { return v.Project }
+
+// ListDeploymentAttestationsDeployment includes the requested fields of the GraphQL type Deployment.
+// The GraphQL type's documentation follows.
+//
+// A record of an infrastructure provisioning operation.
+//
+// Each deployment tracks a single action (`PROVISION`, `DECOMMISSION`, or `PLAN`) against
+// an instance. Deployments are immutable once created — you cannot modify a deployment,
+// only create new ones.
+//
+// Use the `status` field to monitor progress and `elapsed_time` to track duration.
+// The `deployed_by` field identifies the user or service account that initiated the operation.
+type ListDeploymentAttestationsDeployment struct {
+	// Unique identifier for this deployment.
+	Id string `json:"id"`
+	// Alpha: this API can change or be removed at any time, without notice.
+	//
+	// The attestations about this deployment and its steps, newest first.
+	//
+	// ```graphql
+	// query {
+	// deployment(organizationId: "my-org", id: "7f3c9a2e-5b1d-4c8e-9a0f-2d6e8b4c1a37") {
+	// alphaAttestations(filter: { kind: { in: [COMPLIANCE] }, step: { eq: "src" } }) {
+	// items { digest kind step compliance { passed failed } }
+	// cursor { next }
+	// }
+	// }
+	// }
+	// ```
+	AlphaAttestations ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPage `json:"alphaAttestations"`
+}
+
+// GetId returns ListDeploymentAttestationsDeployment.Id, and is useful for accessing the field via an interface.
+func (v *ListDeploymentAttestationsDeployment) GetId() string { return v.Id }
+
+// GetAlphaAttestations returns ListDeploymentAttestationsDeployment.AlphaAttestations, and is useful for accessing the field via an interface.
+func (v *ListDeploymentAttestationsDeployment) GetAlphaAttestations() ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPage {
+	return v.AlphaAttestations
+}
+
+// ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPage includes the requested fields of the GraphQL type AlphaAttestationsPage.
+// The GraphQL type's documentation follows.
+//
+// Alpha: this API can change or be removed at any time, without notice.
+//
+// A page of AlphaAttestation items.
+type ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPage struct {
+	// Pagination cursors for navigating between pages.
+	Cursor ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageCursorPaginationCursor `json:"cursor"`
+	// A list of type attestation.
+	Items []ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestation `json:"items"`
+}
+
+// GetCursor returns ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPage.Cursor, and is useful for accessing the field via an interface.
+func (v *ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPage) GetCursor() ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageCursorPaginationCursor {
+	return v.Cursor
+}
+
+// GetItems returns ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPage.Items, and is useful for accessing the field via an interface.
+func (v *ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPage) GetItems() []ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestation {
+	return v.Items
+}
+
+// ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageCursorPaginationCursor includes the requested fields of the GraphQL type PaginationCursor.
+// The GraphQL type's documentation follows.
+//
+// Pagination cursors returned with every paginated response.
+//
+// Contains opaque cursor strings for navigating forward and backward through results.
+// A `null` value for `next` indicates you have reached the last page; a `null` value
+// for `previous` indicates you are on the first page.
+type ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageCursorPaginationCursor struct {
+	// Cursor for the next page. `null` if there are no more results.
+	Next string `json:"next"`
+	// Cursor for the previous page. `null` if this is the first page.
+	Previous string `json:"previous"`
+}
+
+// GetNext returns ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageCursorPaginationCursor.Next, and is useful for accessing the field via an interface.
+func (v *ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageCursorPaginationCursor) GetNext() string {
+	return v.Next
+}
+
+// GetPrevious returns ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageCursorPaginationCursor.Previous, and is useful for accessing the field via an interface.
+func (v *ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageCursorPaginationCursor) GetPrevious() string {
+	return v.Previous
+}
+
+// ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestation includes the requested fields of the GraphQL type AlphaAttestation.
+// The GraphQL type's documentation follows.
+//
+// Alpha: this API can change or be removed at any time, without notice.
+//
+// A statement about a deployment or one of its steps, stored as an OCI referrer of the deployment. Massdriver
+// generates the provenance when the deployment completes; the provisioner pushes compliance and inventory
+// attestations about each step. The same attestation can be pulled with any OCI client from
+// `<org>/<deployment id>` or `<org>/<deployment id>/<step>`.
+type ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestation struct {
+	// The digest of the attestation's OCI manifest.
+	Digest string `json:"digest"`
+	// What the attestation records.
+	Kind AlphaAttestationKind `json:"kind"`
+	// The step the attestation is about, for example `src`. Null when it is about the whole deployment.
+	Step string `json:"step"`
+	// The in-toto predicate type, for example `https://slsa.dev/provenance/v1`.
+	PredicateType string `json:"predicateType"`
+	// The full in-toto statement.
+	Statement map[string]any `json:"-"`
+	// When the attestation was pushed (UTC).
+	CreatedAt time.Time `json:"createdAt"`
+	// The attestation's signature.
+	Signature ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationSignature `json:"signature"`
+	// The provenance details. Null unless `kind` is `PROVENANCE`.
+	Provenance *ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationProvenance `json:"provenance"`
+	// The scan results. Null unless `kind` is `COMPLIANCE`.
+	Compliance *ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationCompliance `json:"compliance"`
+}
+
+// GetDigest returns ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestation.Digest, and is useful for accessing the field via an interface.
+func (v *ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestation) GetDigest() string {
+	return v.Digest
+}
+
+// GetKind returns ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestation.Kind, and is useful for accessing the field via an interface.
+func (v *ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestation) GetKind() AlphaAttestationKind {
+	return v.Kind
+}
+
+// GetStep returns ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestation.Step, and is useful for accessing the field via an interface.
+func (v *ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestation) GetStep() string {
+	return v.Step
+}
+
+// GetPredicateType returns ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestation.PredicateType, and is useful for accessing the field via an interface.
+func (v *ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestation) GetPredicateType() string {
+	return v.PredicateType
+}
+
+// GetStatement returns ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestation.Statement, and is useful for accessing the field via an interface.
+func (v *ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestation) GetStatement() map[string]any {
+	return v.Statement
+}
+
+// GetCreatedAt returns ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestation.CreatedAt, and is useful for accessing the field via an interface.
+func (v *ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestation) GetCreatedAt() time.Time {
+	return v.CreatedAt
+}
+
+// GetSignature returns ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestation.Signature, and is useful for accessing the field via an interface.
+func (v *ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestation) GetSignature() ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationSignature {
+	return v.Signature
+}
+
+// GetProvenance returns ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestation.Provenance, and is useful for accessing the field via an interface.
+func (v *ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestation) GetProvenance() *ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationProvenance {
+	return v.Provenance
+}
+
+// GetCompliance returns ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestation.Compliance, and is useful for accessing the field via an interface.
+func (v *ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestation) GetCompliance() *ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationCompliance {
+	return v.Compliance
+}
+
+func (v *ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestation) UnmarshalJSON(b []byte) error {
+
+	if string(b) == "null" {
+		return nil
+	}
+
+	var firstPass struct {
+		*ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestation
+		Statement json.RawMessage `json:"statement"`
+		graphql.NoUnmarshalJSON
+	}
+	firstPass.ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestation = v
+
+	err := json.Unmarshal(b, &firstPass)
+	if err != nil {
+		return err
+	}
+
+	{
+		dst := &v.Statement
+		src := firstPass.Statement
+		if len(src) != 0 && string(src) != "null" {
+			err = scalars.UnmarshalJSON(
+				src, dst)
+			if err != nil {
+				return fmt.Errorf(
+					"unable to unmarshal ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestation.Statement: %w", err)
+			}
+		}
+	}
+	return nil
+}
+
+type __premarshalListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestation struct {
+	Digest string `json:"digest"`
+
+	Kind AlphaAttestationKind `json:"kind"`
+
+	Step string `json:"step"`
+
+	PredicateType string `json:"predicateType"`
+
+	Statement json.RawMessage `json:"statement"`
+
+	CreatedAt time.Time `json:"createdAt"`
+
+	Signature ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationSignature `json:"signature"`
+
+	Provenance *ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationProvenance `json:"provenance"`
+
+	Compliance *ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationCompliance `json:"compliance"`
+}
+
+func (v *ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestation) MarshalJSON() ([]byte, error) {
+	premarshaled, err := v.__premarshalJSON()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(premarshaled)
+}
+
+func (v *ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestation) __premarshalJSON() (*__premarshalListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestation, error) {
+	var retval __premarshalListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestation
+
+	retval.Digest = v.Digest
+	retval.Kind = v.Kind
+	retval.Step = v.Step
+	retval.PredicateType = v.PredicateType
+	{
+
+		dst := &retval.Statement
+		src := v.Statement
+		var err error
+		*dst, err = scalars.MarshalJSON(
+			&src)
+		if err != nil {
+			return nil, fmt.Errorf(
+				"unable to marshal ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestation.Statement: %w", err)
+		}
+	}
+	retval.CreatedAt = v.CreatedAt
+	retval.Signature = v.Signature
+	retval.Provenance = v.Provenance
+	retval.Compliance = v.Compliance
+	return &retval, nil
+}
+
+// ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationCompliance includes the requested fields of the GraphQL type AlphaAttestationCompliance.
+// The GraphQL type's documentation follows.
+//
+// Alpha: this API can change or be removed at any time, without notice.
+//
+// The results of the compliance scans that ran on one step's plan.
+type ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationCompliance struct {
+	// The scanner that ran, for example `checkov`.
+	Tool string `json:"tool"`
+	// Checks that passed.
+	Passed int `json:"passed"`
+	// Checks that failed.
+	Failed int `json:"failed"`
+	// Checks that were skipped.
+	Skipped int `json:"skipped"`
+	// Alpha: this API can change or be removed at any time, without notice.
+	//
+	// The results in the SARIF report, in report order. Only failures by default.
+	Findings ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationComplianceFindingsAlphaAttestationFindingsPage `json:"findings"`
+}
+
+// GetTool returns ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationCompliance.Tool, and is useful for accessing the field via an interface.
+func (v *ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationCompliance) GetTool() string {
+	return v.Tool
+}
+
+// GetPassed returns ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationCompliance.Passed, and is useful for accessing the field via an interface.
+func (v *ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationCompliance) GetPassed() int {
+	return v.Passed
+}
+
+// GetFailed returns ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationCompliance.Failed, and is useful for accessing the field via an interface.
+func (v *ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationCompliance) GetFailed() int {
+	return v.Failed
+}
+
+// GetSkipped returns ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationCompliance.Skipped, and is useful for accessing the field via an interface.
+func (v *ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationCompliance) GetSkipped() int {
+	return v.Skipped
+}
+
+// GetFindings returns ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationCompliance.Findings, and is useful for accessing the field via an interface.
+func (v *ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationCompliance) GetFindings() ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationComplianceFindingsAlphaAttestationFindingsPage {
+	return v.Findings
+}
+
+// ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationComplianceFindingsAlphaAttestationFindingsPage includes the requested fields of the GraphQL type AlphaAttestationFindingsPage.
+// The GraphQL type's documentation follows.
+//
+// Alpha: this API can change or be removed at any time, without notice.
+//
+// A page of AlphaAttestationFinding items.
+type ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationComplianceFindingsAlphaAttestationFindingsPage struct {
+	// Pagination cursors for navigating between pages.
+	Cursor ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationComplianceFindingsAlphaAttestationFindingsPageCursorPaginationCursor `json:"cursor"`
+	// A list of type attestation_finding.
+	Items []ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationComplianceFindingsAlphaAttestationFindingsPageItemsAlphaAttestationFinding `json:"items"`
+}
+
+// GetCursor returns ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationComplianceFindingsAlphaAttestationFindingsPage.Cursor, and is useful for accessing the field via an interface.
+func (v *ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationComplianceFindingsAlphaAttestationFindingsPage) GetCursor() ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationComplianceFindingsAlphaAttestationFindingsPageCursorPaginationCursor {
+	return v.Cursor
+}
+
+// GetItems returns ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationComplianceFindingsAlphaAttestationFindingsPage.Items, and is useful for accessing the field via an interface.
+func (v *ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationComplianceFindingsAlphaAttestationFindingsPage) GetItems() []ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationComplianceFindingsAlphaAttestationFindingsPageItemsAlphaAttestationFinding {
+	return v.Items
+}
+
+// ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationComplianceFindingsAlphaAttestationFindingsPageCursorPaginationCursor includes the requested fields of the GraphQL type PaginationCursor.
+// The GraphQL type's documentation follows.
+//
+// Pagination cursors returned with every paginated response.
+//
+// Contains opaque cursor strings for navigating forward and backward through results.
+// A `null` value for `next` indicates you have reached the last page; a `null` value
+// for `previous` indicates you are on the first page.
+type ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationComplianceFindingsAlphaAttestationFindingsPageCursorPaginationCursor struct {
+	// Cursor for the next page. `null` if there are no more results.
+	Next string `json:"next"`
+	// Cursor for the previous page. `null` if this is the first page.
+	Previous string `json:"previous"`
+}
+
+// GetNext returns ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationComplianceFindingsAlphaAttestationFindingsPageCursorPaginationCursor.Next, and is useful for accessing the field via an interface.
+func (v *ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationComplianceFindingsAlphaAttestationFindingsPageCursorPaginationCursor) GetNext() string {
+	return v.Next
+}
+
+// GetPrevious returns ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationComplianceFindingsAlphaAttestationFindingsPageCursorPaginationCursor.Previous, and is useful for accessing the field via an interface.
+func (v *ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationComplianceFindingsAlphaAttestationFindingsPageCursorPaginationCursor) GetPrevious() string {
+	return v.Previous
+}
+
+// ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationComplianceFindingsAlphaAttestationFindingsPageItemsAlphaAttestationFinding includes the requested fields of the GraphQL type AlphaAttestationFinding.
+// The GraphQL type's documentation follows.
+//
+// Alpha: this API can change or be removed at any time, without notice.
+//
+// One finding from a compliance scan, from its SARIF report.
+type ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationComplianceFindingsAlphaAttestationFindingsPageItemsAlphaAttestationFinding struct {
+	// The scanner's rule, for example `CKV_AWS_157`.
+	RuleId string `json:"ruleId"`
+	// The SARIF level: `error`, `warning`, `note` or `none`. A failure the report gives no level is a `warning`.
+	Level string `json:"level"`
+	// The file the finding is in, relative to the bundle root, for example `src/main.tf`. Null when the report gives no file.
+	File string `json:"file"`
+	// The line the finding starts on. Null when the report gives no line.
+	Line int `json:"line"`
+	// What the scanner found.
+	Message string `json:"message"`
+	// The plan text at the finding's location, from the SARIF region snippet. Null when the report has none.
+	PlanValue string `json:"planValue"`
+}
+
+// GetRuleId returns ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationComplianceFindingsAlphaAttestationFindingsPageItemsAlphaAttestationFinding.RuleId, and is useful for accessing the field via an interface.
+func (v *ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationComplianceFindingsAlphaAttestationFindingsPageItemsAlphaAttestationFinding) GetRuleId() string {
+	return v.RuleId
+}
+
+// GetLevel returns ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationComplianceFindingsAlphaAttestationFindingsPageItemsAlphaAttestationFinding.Level, and is useful for accessing the field via an interface.
+func (v *ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationComplianceFindingsAlphaAttestationFindingsPageItemsAlphaAttestationFinding) GetLevel() string {
+	return v.Level
+}
+
+// GetFile returns ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationComplianceFindingsAlphaAttestationFindingsPageItemsAlphaAttestationFinding.File, and is useful for accessing the field via an interface.
+func (v *ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationComplianceFindingsAlphaAttestationFindingsPageItemsAlphaAttestationFinding) GetFile() string {
+	return v.File
+}
+
+// GetLine returns ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationComplianceFindingsAlphaAttestationFindingsPageItemsAlphaAttestationFinding.Line, and is useful for accessing the field via an interface.
+func (v *ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationComplianceFindingsAlphaAttestationFindingsPageItemsAlphaAttestationFinding) GetLine() int {
+	return v.Line
+}
+
+// GetMessage returns ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationComplianceFindingsAlphaAttestationFindingsPageItemsAlphaAttestationFinding.Message, and is useful for accessing the field via an interface.
+func (v *ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationComplianceFindingsAlphaAttestationFindingsPageItemsAlphaAttestationFinding) GetMessage() string {
+	return v.Message
+}
+
+// GetPlanValue returns ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationComplianceFindingsAlphaAttestationFindingsPageItemsAlphaAttestationFinding.PlanValue, and is useful for accessing the field via an interface.
+func (v *ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationComplianceFindingsAlphaAttestationFindingsPageItemsAlphaAttestationFinding) GetPlanValue() string {
+	return v.PlanValue
+}
+
+// ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationProvenance includes the requested fields of the GraphQL type AlphaAttestationProvenance.
+// The GraphQL type's documentation follows.
+//
+// Alpha: this API can change or be removed at any time, without notice.
+//
+// How a deployment was made, read from its SLSA provenance.
+type ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationProvenance struct {
+	// The bundle version the deployment ran. Null when the provenance does not record one.
+	Bundle *ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationProvenanceBundleAlphaAttestationBundle `json:"bundle"`
+	// The other inputs of the deployment, such as its connections and secrets, each by digest.
+	Inputs []ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationProvenanceInputsAlphaAttestationArtifact `json:"inputs"`
+}
+
+// GetBundle returns ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationProvenance.Bundle, and is useful for accessing the field via an interface.
+func (v *ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationProvenance) GetBundle() *ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationProvenanceBundleAlphaAttestationBundle {
+	return v.Bundle
+}
+
+// GetInputs returns ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationProvenance.Inputs, and is useful for accessing the field via an interface.
+func (v *ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationProvenance) GetInputs() []ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationProvenanceInputsAlphaAttestationArtifact {
+	return v.Inputs
+}
+
+// ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationProvenanceBundleAlphaAttestationBundle includes the requested fields of the GraphQL type AlphaAttestationBundle.
+// The GraphQL type's documentation follows.
+//
+// Alpha: this API can change or be removed at any time, without notice.
+//
+// The bundle version a deployment ran, as recorded in its provenance.
+type ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationProvenanceBundleAlphaAttestationBundle struct {
+	// The bundle's repo, for example `aws-rds`.
+	Repo string `json:"repo"`
+	// The bundle version, for example `1.4.0`. Null when none was recorded.
+	Version string `json:"version"`
+	// The digest of the bundle's OCI manifest, for example `sha256:81f3aa…`. Null when none was recorded.
+	Digest string `json:"digest"`
+}
+
+// GetRepo returns ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationProvenanceBundleAlphaAttestationBundle.Repo, and is useful for accessing the field via an interface.
+func (v *ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationProvenanceBundleAlphaAttestationBundle) GetRepo() string {
+	return v.Repo
+}
+
+// GetVersion returns ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationProvenanceBundleAlphaAttestationBundle.Version, and is useful for accessing the field via an interface.
+func (v *ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationProvenanceBundleAlphaAttestationBundle) GetVersion() string {
+	return v.Version
+}
+
+// GetDigest returns ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationProvenanceBundleAlphaAttestationBundle.Digest, and is useful for accessing the field via an interface.
+func (v *ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationProvenanceBundleAlphaAttestationBundle) GetDigest() string {
+	return v.Digest
+}
+
+// ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationProvenanceInputsAlphaAttestationArtifact includes the requested fields of the GraphQL type AlphaAttestationArtifact.
+// The GraphQL type's documentation follows.
+//
+// Alpha: this API can change or be removed at any time, without notice.
+//
+// A file or artifact, named and identified by its digest.
+type ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationProvenanceInputsAlphaAttestationArtifact struct {
+	// The name of the input, for example `connections/database`.
+	Name string `json:"name"`
+	// The SHA-256 digest, for example `sha256:0a4f91…`. Null when none was recorded.
+	Digest string `json:"digest"`
+}
+
+// GetName returns ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationProvenanceInputsAlphaAttestationArtifact.Name, and is useful for accessing the field via an interface.
+func (v *ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationProvenanceInputsAlphaAttestationArtifact) GetName() string {
+	return v.Name
+}
+
+// GetDigest returns ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationProvenanceInputsAlphaAttestationArtifact.Digest, and is useful for accessing the field via an interface.
+func (v *ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationProvenanceInputsAlphaAttestationArtifact) GetDigest() string {
+	return v.Digest
+}
+
+// ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationSignature includes the requested fields of the GraphQL type AlphaAttestationSignature.
+// The GraphQL type's documentation follows.
+//
+// Alpha: this API can change or be removed at any time, without notice.
+//
+// The signature on an attestation.
+type ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationSignature struct {
+	// True when Massdriver has verified the signature against a trusted key.
+	Verified bool `json:"verified"`
+}
+
+// GetVerified returns ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationSignature.Verified, and is useful for accessing the field via an interface.
+func (v *ListDeploymentAttestationsDeploymentAlphaAttestationsAlphaAttestationsPageItemsAlphaAttestationSignature) GetVerified() bool {
+	return v.Verified
+}
+
+// ListDeploymentAttestationsResponse is returned by ListDeploymentAttestations on success.
+type ListDeploymentAttestationsResponse struct {
+	// Fetch a single deployment by its unique identifier.
+	//
+	// Returns the full deployment record including status, timing, and the associated instance.
+	Deployment ListDeploymentAttestationsDeployment `json:"deployment"`
+}
+
+// GetDeployment returns ListDeploymentAttestationsResponse.Deployment, and is useful for accessing the field via an interface.
+func (v *ListDeploymentAttestationsResponse) GetDeployment() ListDeploymentAttestationsDeployment {
+	return v.Deployment
+}
 
 // ListDeploymentsDeploymentsDeploymentsPage includes the requested fields of the GraphQL type DeploymentsPage.
 type ListDeploymentsDeploymentsDeploymentsPage struct {
@@ -23964,7 +24519,7 @@ type ListGroupsResponse struct {
 	// ```graphql
 	// query {
 	// groups(organizationId: "my-org", filter: { search: "platform" }) {
-	// data {
+	// items {
 	// id
 	// name
 	// role
@@ -27557,7 +28112,7 @@ type ListStashEntriesAlphaStashEntriesAlphaStashEntriesPageItemsAlphaStashEntry 
 	Key string `json:"key"`
 	// A human-readable name for the entry, shown in the Massdriver UI. Null when the entry has no label. The label is not encrypted and is returned even when the entry is sensitive, so do not put secrets in it.
 	Label string `json:"label"`
-	// The value exactly as it was written. Null when the entry is sensitive and you cannot change this stash.
+	// The value exactly as it was written. Null when the entry is sensitive and you lack `stash:export` on it.
 	Value *string `json:"value"`
 	// The value parsed as a JSON object when the format is `JSON`. Null for `TEXT` entries.
 	Data map[string]any `json:"-"`
@@ -27565,7 +28120,7 @@ type ListStashEntriesAlphaStashEntriesAlphaStashEntriesPageItemsAlphaStashEntry 
 	Format AlphaStashFormat `json:"format"`
 	// When true, the key cannot be set again until the entry expires or is deleted.
 	Immutable bool `json:"immutable"`
-	// When true, the value is encrypted and is returned only to callers who can change this stash.
+	// When true, the value is encrypted and returned only to callers with `stash:export` on this stash.
 	Sensitive bool `json:"sensitive"`
 	// When the entry expires (UTC). Null when the entry does not expire.
 	ExpiresAt time.Time `json:"expiresAt"`
@@ -27798,7 +28353,7 @@ type ListStashEntriesForScopesAlphaStashEntriesForScopesAlphaStashEntriesPageIte
 	Key string `json:"key"`
 	// A human-readable name for the entry, shown in the Massdriver UI. Null when the entry has no label. The label is not encrypted and is returned even when the entry is sensitive, so do not put secrets in it.
 	Label string `json:"label"`
-	// The value exactly as it was written. Null when the entry is sensitive and you cannot change this stash.
+	// The value exactly as it was written. Null when the entry is sensitive and you lack `stash:export` on it.
 	Value *string `json:"value"`
 	// The value parsed as a JSON object when the format is `JSON`. Null for `TEXT` entries.
 	Data map[string]any `json:"-"`
@@ -27806,7 +28361,7 @@ type ListStashEntriesForScopesAlphaStashEntriesForScopesAlphaStashEntriesPageIte
 	Format AlphaStashFormat `json:"format"`
 	// When true, the key cannot be set again until the entry expires or is deleted.
 	Immutable bool `json:"immutable"`
-	// When true, the value is encrypted and is returned only to callers who can change this stash.
+	// When true, the value is encrypted and returned only to callers with `stash:export` on this stash.
 	Sensitive bool `json:"sensitive"`
 	// When the entry expires (UTC). Null when the entry does not expire.
 	ExpiresAt time.Time `json:"expiresAt"`
@@ -30717,6 +31272,10 @@ func (v *RemoveRemoteReferenceRemoveRemoteReferenceRemoteReferencePayloadMessage
 // instance's bundle's `connectionsSchema` — to the target resource. The override
 // takes priority over any blueprint-level Link on the same slot, and reverts to
 // the Link (or environment default) when removed.
+//
+// A dependency that the instance's bundle declares `many` takes one remote
+// reference per resource. Each one adds its resource to the dependency, beside
+// the resources that Links connect.
 type RemoveRemoteReferenceRemoveRemoteReferenceRemoteReferencePayloadResultRemoteReference struct {
 	// Unique identifier for this remote reference.
 	Id string `json:"id"`
@@ -30837,9 +31396,8 @@ type RemoveRemoteReferenceResponse struct {
 	// Remove a per-instance remote-reference override. The slot reverts to its
 	// blueprint Link (if any) or the environment default at the next deploy.
 	//
-	// The instance must **not** be in `PROVISIONED` or `FAILED` status — taking
-	// an override off a deployed instance would change the resolved connection
-	// map under the running deployment.
+	// When the field has more than one remote reference, give `resourceId` to
+	// select the one to remove.
 	//
 	// ```graphql
 	// mutation {
@@ -32386,11 +32944,12 @@ type SetRemoteReferenceResponse struct {
 	// Override one of an instance's connection slots with a resource from another
 	// project (or an imported resource).
 	//
-	// The instance must **not** be in `PROVISIONED` or `FAILED` status — like
-	// other configuration changes, overrides cannot be set on a deployed instance.
-	//
 	// The override takes priority over any blueprint-level Link wired into the
 	// same slot. Removing the override reverts to the Link (or environment default).
+	//
+	// For a dependency that the instance's bundle declares `many`, each remote
+	// reference adds its resource to the dependency. Set a remote reference once
+	// for each resource. A dependency declared `one` takes one remote reference.
 	//
 	// ```graphql
 	// mutation {
@@ -32511,6 +33070,10 @@ func (v *SetRemoteReferenceSetRemoteReferenceRemoteReferencePayloadMessagesValid
 // instance's bundle's `connectionsSchema` — to the target resource. The override
 // takes priority over any blueprint-level Link on the same slot, and reverts to
 // the Link (or environment default) when removed.
+//
+// A dependency that the instance's bundle declares `many` takes one remote
+// reference per resource. Each one adds its resource to the dependency, beside
+// the resources that Links connect.
 type SetRemoteReferenceSetRemoteReferenceRemoteReferencePayloadResultRemoteReference struct {
 	// Unique identifier for this remote reference.
 	Id string `json:"id"`
@@ -32725,7 +33288,7 @@ type SetStashEntryAlphaSetStashEntryAlphaStashEntryPayloadResultAlphaStashEntry 
 	Key string `json:"key"`
 	// A human-readable name for the entry, shown in the Massdriver UI. Null when the entry has no label. The label is not encrypted and is returned even when the entry is sensitive, so do not put secrets in it.
 	Label string `json:"label"`
-	// The value exactly as it was written. Null when the entry is sensitive and you cannot change this stash.
+	// The value exactly as it was written. Null when the entry is sensitive and you lack `stash:export` on it.
 	Value *string `json:"value"`
 	// The value parsed as a JSON object when the format is `JSON`. Null for `TEXT` entries.
 	Data map[string]any `json:"-"`
@@ -32733,7 +33296,7 @@ type SetStashEntryAlphaSetStashEntryAlphaStashEntryPayloadResultAlphaStashEntry 
 	Format AlphaStashFormat `json:"format"`
 	// When true, the key cannot be set again until the entry expires or is deleted.
 	Immutable bool `json:"immutable"`
-	// When true, the value is encrypted and is returned only to callers who can change this stash.
+	// When true, the value is encrypted and returned only to callers with `stash:export` on this stash.
 	Sensitive bool `json:"sensitive"`
 	// When the entry expires (UTC). Null when the entry does not expire.
 	ExpiresAt time.Time `json:"expiresAt"`
@@ -32993,8 +33556,8 @@ func (v *StringFilter) GetIn() []string { return v.In }
 type UnlinkComponentsResponse struct {
 	// Remove a link between two components.
 	//
-	// Deletes the design-time dependency. Existing connections in deployed
-	// environments are not affected until the next deployment.
+	// Deletes the design-time dependency and the link's connections in every
+	// environment. Consumers lose the dependency on their next deployment.
 	UnlinkComponents UnlinkComponentsUnlinkComponentsLinkPayload `json:"unlinkComponents"`
 }
 
@@ -38188,6 +38751,32 @@ func (v *__ListComponentsInput) GetOrganizationId() string { return v.Organizati
 // GetProjectId returns __ListComponentsInput.ProjectId, and is useful for accessing the field via an interface.
 func (v *__ListComponentsInput) GetProjectId() string { return v.ProjectId }
 
+// __ListDeploymentAttestationsInput is used internally by genqlient
+type __ListDeploymentAttestationsInput struct {
+	OrganizationId string                   `json:"organizationId"`
+	Id             string                   `json:"id"`
+	Filter         *AlphaAttestationsFilter `json:"filter,omitempty"`
+	Cursor         *scalars.Cursor          `json:"cursor,omitempty"`
+	FindingsCursor *scalars.Cursor          `json:"findingsCursor,omitempty"`
+}
+
+// GetOrganizationId returns __ListDeploymentAttestationsInput.OrganizationId, and is useful for accessing the field via an interface.
+func (v *__ListDeploymentAttestationsInput) GetOrganizationId() string { return v.OrganizationId }
+
+// GetId returns __ListDeploymentAttestationsInput.Id, and is useful for accessing the field via an interface.
+func (v *__ListDeploymentAttestationsInput) GetId() string { return v.Id }
+
+// GetFilter returns __ListDeploymentAttestationsInput.Filter, and is useful for accessing the field via an interface.
+func (v *__ListDeploymentAttestationsInput) GetFilter() *AlphaAttestationsFilter { return v.Filter }
+
+// GetCursor returns __ListDeploymentAttestationsInput.Cursor, and is useful for accessing the field via an interface.
+func (v *__ListDeploymentAttestationsInput) GetCursor() *scalars.Cursor { return v.Cursor }
+
+// GetFindingsCursor returns __ListDeploymentAttestationsInput.FindingsCursor, and is useful for accessing the field via an interface.
+func (v *__ListDeploymentAttestationsInput) GetFindingsCursor() *scalars.Cursor {
+	return v.FindingsCursor
+}
+
 // __ListDeploymentsInput is used internally by genqlient
 type __ListDeploymentsInput struct {
 	OrganizationId string             `json:"organizationId"`
@@ -43356,6 +43945,96 @@ func ListComponents(
 	}
 
 	data_ = &ListComponentsResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The query executed by ListDeploymentAttestations.
+const ListDeploymentAttestations_Operation = `
+query ListDeploymentAttestations ($organizationId: ID!, $id: UUID!, $filter: AlphaAttestationsFilter, $cursor: Cursor, $findingsCursor: Cursor) {
+	deployment(organizationId: $organizationId, id: $id) {
+		id
+		alphaAttestations(filter: $filter, cursor: $cursor) {
+			cursor {
+				next
+				previous
+			}
+			items {
+				digest
+				kind
+				step
+				predicateType
+				statement
+				createdAt
+				signature {
+					verified
+				}
+				provenance {
+					bundle {
+						repo
+						version
+						digest
+					}
+					inputs {
+						name
+						digest
+					}
+				}
+				compliance {
+					tool
+					passed
+					failed
+					skipped
+					findings(cursor: $findingsCursor) {
+						cursor {
+							next
+							previous
+						}
+						items {
+							ruleId
+							level
+							file
+							line
+							message
+							planValue
+						}
+					}
+				}
+			}
+		}
+	}
+}
+`
+
+func ListDeploymentAttestations(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	organizationId string,
+	id string,
+	filter *AlphaAttestationsFilter,
+	cursor *scalars.Cursor,
+	findingsCursor *scalars.Cursor,
+) (data_ *ListDeploymentAttestationsResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "ListDeploymentAttestations",
+		Query:  ListDeploymentAttestations_Operation,
+		Variables: &__ListDeploymentAttestationsInput{
+			OrganizationId: organizationId,
+			Id:             id,
+			Filter:         filter,
+			Cursor:         cursor,
+			FindingsCursor: findingsCursor,
+		},
+	}
+
+	data_ = &ListDeploymentAttestationsResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(
