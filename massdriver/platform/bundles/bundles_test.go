@@ -9,6 +9,7 @@ import (
 	"github.com/massdriver-cloud/massdriver-sdk-go/massdriver/gql/gqltest"
 	"github.com/massdriver-cloud/massdriver-sdk-go/massdriver/internal/client"
 	"github.com/massdriver-cloud/massdriver-sdk-go/massdriver/platform/bundles"
+	"github.com/massdriver-cloud/massdriver-sdk-go/massdriver/platform/types"
 )
 
 func newService(gqlClient *gqltest.Client) *bundles.Service {
@@ -31,7 +32,14 @@ func TestGet(t *testing.T) {
 					{
 						"name":         "aws_authentication",
 						"required":     true,
+						"cardinality":  "ONE",
 						"resourceType": map[string]any{"id": "aws-iam-role", "name": "AWS IAM Role"},
+					},
+					{
+						"name":         "subnets",
+						"required":     false,
+						"cardinality":  "MANY",
+						"resourceType": map[string]any{"id": "aws-subnet", "name": "AWS Subnet"},
 					},
 				},
 				"resources": []map[string]any{
@@ -55,8 +63,20 @@ func TestGet(t *testing.T) {
 	if got.Version != "1.2.3" {
 		t.Errorf("Version = %q, want 1.2.3", got.Version)
 	}
-	if len(got.Dependencies) != 1 || got.Dependencies[0].Name != "aws_authentication" {
-		t.Errorf("Dependencies = %+v, want one named aws_authentication", got.Dependencies)
+	if len(got.Dependencies) != 2 {
+		t.Fatalf("Dependencies = %+v, want two", got.Dependencies)
+	}
+	if got.Dependencies[0].Name != "aws_authentication" {
+		t.Errorf("Dependencies[0].Name = %q, want aws_authentication", got.Dependencies[0].Name)
+	}
+	if got.Dependencies[0].Cardinality != types.BundleDependencyCardinalityOne {
+		t.Errorf("Dependencies[0].Cardinality = %q, want ONE", got.Dependencies[0].Cardinality)
+	}
+	if got.Dependencies[1].Name != "subnets" {
+		t.Errorf("Dependencies[1].Name = %q, want subnets", got.Dependencies[1].Name)
+	}
+	if got.Dependencies[1].Cardinality != types.BundleDependencyCardinalityMany {
+		t.Errorf("Dependencies[1].Cardinality = %q, want MANY", got.Dependencies[1].Cardinality)
 	}
 	if len(got.Resources) != 1 || got.Resources[0].ResourceType == nil || got.Resources[0].ResourceType.ID != "aws-rds-postgres" {
 		t.Errorf("Resources = %+v, want one with type aws-rds-postgres", got.Resources)

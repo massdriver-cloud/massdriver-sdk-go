@@ -35,10 +35,25 @@ type Bundle struct {
 // BundleDependency declares one named slot a bundle requires at deploy
 // time. ResourceType is the contract the connected resource must satisfy.
 type BundleDependency struct {
-	Name         string        `json:"name" mapstructure:"name"`
-	Required     bool          `json:"required" mapstructure:"required"`
-	ResourceType *ResourceType `json:"resourceType,omitempty" mapstructure:"resourceType,omitempty"`
+	Name         string                      `json:"name" mapstructure:"name"`
+	Required     bool                        `json:"required" mapstructure:"required"`
+	Cardinality  BundleDependencyCardinality `json:"cardinality,omitempty" mapstructure:"cardinality"`
+	ResourceType *ResourceType               `json:"resourceType,omitempty" mapstructure:"resourceType,omitempty"`
 }
+
+// BundleDependencyCardinality is how many resources a bundle dependency
+// takes.
+type BundleDependencyCardinality string
+
+const (
+	// BundleDependencyCardinalityOne means the dependency takes exactly one
+	// resource.
+	BundleDependencyCardinalityOne BundleDependencyCardinality = "ONE"
+	// BundleDependencyCardinalityMany means the dependency takes any number
+	// of resources of its type. The IaC receives a map from resource ID to
+	// resource.
+	BundleDependencyCardinalityMany BundleDependencyCardinality = "MANY"
+)
 
 // BundleResource declares one named output a bundle produces on a
 // successful deployment. ResourceType is the contract this output
