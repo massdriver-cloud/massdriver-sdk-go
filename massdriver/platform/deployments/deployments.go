@@ -159,10 +159,16 @@ type CreateInput struct {
 	Params map[string]any
 	// Message is an optional commit-message-like description.
 	Message string
+	// Version runs this bundle version (a pinned tag, a release channel such
+	// as ~1.2, or either with +dev) without setting it on the instance. Empty
+	// runs the instance's version. To change the version the instance deploys
+	// from now on, set it with Instances.Update and leave this empty.
+	Version string
 }
 
 // ProposeInput is the input for [Service.Propose]. Same shape as [CreateInput]
-// but Action is restricted to PROVISION or DECOMMISSION (PLAN is not proposable).
+// without Version, and Action is restricted to PROVISION or DECOMMISSION (PLAN
+// is not proposable).
 type ProposeInput struct {
 	// Action must be ActionProvision or ActionDecommission.
 	Action Action
@@ -270,6 +276,7 @@ func (s *Service) Create(ctx context.Context, instanceID string, input CreateInp
 		Action:  gen.DeploymentAction(input.Action),
 		Params:  emptyIfNil(input.Params),
 		Message: input.Message,
+		Version: input.Version,
 	})
 	if err != nil {
 		return nil, gql.ClassifyError(fmt.Errorf("create deployment for instance %s: %w", instanceID, err))

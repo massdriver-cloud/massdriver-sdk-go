@@ -4266,6 +4266,8 @@ type CreateDeploymentInput struct {
 	Message string `json:"message"`
 	// Bundle configuration parameters. Validated against the bundle's params schema.
 	Params map[string]any `json:"-"`
+	// Deploy this bundle version without setting it on the instance. Accepts a pinned tag (`1.2.3`), a release channel (`latest`, `~1.2`), or a release channel with `+dev` to include pre-release builds (`latest+dev`, `~1.2+dev`). Omit it to deploy the instance's version. To change the version the instance deploys from now on, set it with `updateInstance` instead.
+	Version string `json:"version,omitempty"`
 }
 
 // GetAction returns CreateDeploymentInput.Action, and is useful for accessing the field via an interface.
@@ -4276,6 +4278,9 @@ func (v *CreateDeploymentInput) GetMessage() string { return v.Message }
 
 // GetParams returns CreateDeploymentInput.Params, and is useful for accessing the field via an interface.
 func (v *CreateDeploymentInput) GetParams() map[string]any { return v.Params }
+
+// GetVersion returns CreateDeploymentInput.Version, and is useful for accessing the field via an interface.
+func (v *CreateDeploymentInput) GetVersion() string { return v.Version }
 
 func (v *CreateDeploymentInput) UnmarshalJSON(b []byte) error {
 
@@ -4316,6 +4321,8 @@ type __premarshalCreateDeploymentInput struct {
 	Message string `json:"message"`
 
 	Params json.RawMessage `json:"params"`
+
+	Version string `json:"version,omitempty"`
 }
 
 func (v *CreateDeploymentInput) MarshalJSON() ([]byte, error) {
@@ -4343,6 +4350,7 @@ func (v *CreateDeploymentInput) __premarshalJSON() (*__premarshalCreateDeploymen
 				"unable to marshal CreateDeploymentInput.Params: %w", err)
 		}
 	}
+	retval.Version = v.Version
 	return &retval, nil
 }
 
