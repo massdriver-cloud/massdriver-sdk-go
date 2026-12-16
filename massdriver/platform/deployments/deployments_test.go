@@ -234,6 +234,33 @@ func TestCreate(t *testing.T) {
 	if input["action"] != "PROVISION" {
 		t.Errorf("input.action = %v, want PROVISION", input["action"])
 	}
+	if _, sent := input["version"]; sent {
+		t.Errorf("input.version = %v, want it left out so the instance's version runs", input["version"])
+	}
+}
+
+func TestCreate_SendsVersion(t *testing.T) {
+	gqlClient := gqltest.NewClient(
+		gqltest.RespondWithData(map[string]any{
+			"createDeployment": map[string]any{
+				"result":     map[string]any{"id": "dep-plan", "status": "PENDING", "action": "PLAN", "version": "1.9.0"},
+				"successful": true,
+			},
+		}),
+	)
+
+	_, err := newService(gqlClient).Create(t.Context(), "ecomm-prod-database", deployments.CreateInput{
+		Action:  deployments.ActionPlan,
+		Params:  map[string]any{"size": "large"},
+		Version: "~1.9",
+	})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	input, _ := gqlClient.Requests()[0].Variables["input"].(map[string]any)
+	if input["version"] != "~1.9" {
+		t.Errorf("input.version = %v, want ~1.9", input["version"])
+	}
 }
 
 func TestCreate_NilParamsSendsEmptyObject(t *testing.T) {

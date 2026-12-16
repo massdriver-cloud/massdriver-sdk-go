@@ -585,7 +585,12 @@ query ListDeployments(
   }
 }
 
-mutation CreateDeployment($organizationId: ID!, $id: ID!, $input: CreateDeploymentInput!) {
+# @genqlient(for: "CreateDeploymentInput.version", omitempty: true)
+mutation CreateDeployment(
+  $organizationId: ID!,
+  $id: ID!,
+  $input: CreateDeploymentInput!
+) {
   createDeployment(organizationId: $organizationId, id: $id, input: $input) {
     result {
       id
