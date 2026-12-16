@@ -167,7 +167,8 @@ type CreateInput struct {
 }
 
 // ProposeInput is the input for [Service.Propose]. Same shape as [CreateInput]
-// but Action is restricted to PROVISION or DECOMMISSION (PLAN is not proposable).
+// without Version, and Action is restricted to PROVISION or DECOMMISSION (PLAN
+// is not proposable).
 type ProposeInput struct {
 	// Action must be ActionProvision or ActionDecommission.
 	Action Action
