@@ -155,7 +155,8 @@ type UpdateInput struct {
 	Attributes map[string]any
 }
 
-// Get retrieves a repository by ID (its name).
+// Get retrieves a repository by ID (its name), including every published
+// tag. The server pages tags, so Get follows the cursor until none remain.
 func (s *Service) Get(ctx context.Context, id string) (*OciRepo, error) {
 	resp, err := gen.GetOciRepo(ctx, s.client.GQLv2, s.client.Config.OrganizationID, id)
 	if err != nil {
@@ -164,7 +165,25 @@ func (s *Service) Get(ctx context.Context, id string) (*OciRepo, error) {
 	if resp.OciRepo.Id == "" {
 		return nil, fmt.Errorf("get oci repo %s: %w", id, gql.ErrNotFound)
 	}
-	return toOciRepo(resp.OciRepo)
+	repo, err := toOciRepo(resp.OciRepo)
+	if err != nil {
+		return nil, err
+	}
+
+	after := resp.OciRepo.Tags.Cursor.Next
+	for after != "" {
+		page, perr := gen.ListOciRepoTags(ctx, s.client.GQLv2, s.client.Config.OrganizationID, id, scalars.NewCursor(0, after))
+		if perr != nil {
+			return nil, gql.ClassifyError(fmt.Errorf("list oci repo %s tags: %w", id, perr))
+		}
+		var tags []types.OciRepoTag
+		if derr := decode.Decode(page.OciRepo.Tags.Items, &tags); derr != nil {
+			return nil, fmt.Errorf("decode oci repo %s tags: %w", id, derr)
+		}
+		repo.Tags = append(repo.Tags, tags...)
+		after = page.OciRepo.Tags.Cursor.Next
+	}
+	return repo, nil
 }
 
 // Iter returns a lazy [iter.Seq2] over repositories matching input, fetching

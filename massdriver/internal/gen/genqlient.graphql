@@ -2330,6 +2330,9 @@ query GetOciRepo($organizationId: ID!, $id: ID!) {
     createdAt
     updatedAt
     tags {
+      cursor {
+        next
+      }
       items {
         tag
         createdAt
@@ -2339,6 +2342,27 @@ query GetOciRepo($organizationId: ID!, $id: ID!) {
       items {
         name
         tag
+      }
+    }
+  }
+}
+
+query ListOciRepoTags(
+  $organizationId: ID!,
+  $id: ID!,
+  # @genqlient(omitempty: true, pointer: true)
+  $cursor: Cursor
+) {
+  ociRepo(organizationId: $organizationId, id: $id) {
+    id
+    tags(cursor: $cursor) {
+      cursor {
+        next
+        previous
+      }
+      items {
+        tag
+        createdAt
       }
     }
   }
