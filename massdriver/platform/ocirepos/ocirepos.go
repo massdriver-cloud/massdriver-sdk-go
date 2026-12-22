@@ -181,7 +181,11 @@ func (s *Service) Get(ctx context.Context, id string) (*OciRepo, error) {
 			return nil, fmt.Errorf("decode oci repo %s tags: %w", id, derr)
 		}
 		repo.Tags = append(repo.Tags, tags...)
-		after = page.OciRepo.Tags.Cursor.Next
+		next := page.OciRepo.Tags.Cursor.Next
+		if next == after {
+			return nil, fmt.Errorf("list oci repo %s tags: server returned cursor %q twice", id, after)
+		}
+		after = next
 	}
 	return repo, nil
 }

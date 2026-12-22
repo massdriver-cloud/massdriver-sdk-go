@@ -113,6 +113,24 @@ func TestGet_FollowsTagCursor(t *testing.T) {
 	}
 }
 
+func TestGet_RepeatedTagCursor(t *testing.T) {
+	page := gqltest.RespondWithData(map[string]any{
+		"ociRepo": map[string]any{
+			"id":           "aws-aurora-postgres",
+			"artifactType": "application/vnd.massdriver.bundle.v1+json",
+			"tags": map[string]any{
+				"cursor": map[string]any{"next": "stuck"},
+				"items":  []map[string]any{{"tag": "0.1.0"}},
+			},
+		},
+	})
+	gqlClient := gqltest.NewClient(page, page, page)
+
+	if _, err := newService(gqlClient).Get(t.Context(), "aws-aurora-postgres"); err == nil {
+		t.Fatal("Get: want error for a cursor that never advances, got nil")
+	}
+}
+
 // TestGet_NotFound confirms the wrapper surfaces gql.ErrNotFound when the
 // API returns null for a missing repository (the schema's `ociRepo` field is
 // nullable, so a 404 manifests as a zero-valued struct on the wire).
