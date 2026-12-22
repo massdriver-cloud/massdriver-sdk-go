@@ -2329,33 +2329,22 @@ query GetOciRepo($organizationId: ID!, $id: ID!) {
     sourceUrl
     createdAt
     updatedAt
-    tags {
-      cursor {
-        next
-      }
-      items {
-        tag
-        createdAt
-      }
-    }
-    releaseChannels {
-      items {
-        name
-        tag
-      }
-    }
   }
 }
 
+# @genqlient(for: "OciRepoTagsFilter.version", omitempty: true)
+# @genqlient(for: "OciRepoTagsFilter.channel", omitempty: true)
 query ListOciRepoTags(
   $organizationId: ID!,
   $id: ID!,
+  # @genqlient(omitempty: true, pointer: true)
+  $filter: OciRepoTagsFilter,
   # @genqlient(omitempty: true, pointer: true)
   $cursor: Cursor
 ) {
   ociRepo(organizationId: $organizationId, id: $id) {
     id
-    tags(cursor: $cursor) {
+    tags(filter: $filter, cursor: $cursor) {
       cursor {
         next
         previous
@@ -2363,6 +2352,31 @@ query ListOciRepoTags(
       items {
         tag
         createdAt
+      }
+    }
+  }
+}
+
+# @genqlient(for: "OciRepoReleaseChannelsFilter.channel", omitempty: true)
+# @genqlient(for: "OciRepoReleaseChannelsFilter.stable", omitempty: true, pointer: true)
+query ListOciRepoReleaseChannels(
+  $organizationId: ID!,
+  $id: ID!,
+  # @genqlient(omitempty: true, pointer: true)
+  $filter: OciRepoReleaseChannelsFilter,
+  # @genqlient(omitempty: true, pointer: true)
+  $cursor: Cursor
+) {
+  ociRepo(organizationId: $organizationId, id: $id) {
+    id
+    releaseChannels(filter: $filter, cursor: $cursor) {
+      cursor {
+        next
+        previous
+      }
+      items {
+        name
+        tag
       }
     }
   }

@@ -155,8 +155,10 @@ type UpdateInput struct {
 	Attributes map[string]any
 }
 
-// Get retrieves a repository by ID (its name), including every published
-// tag. The server pages tags, so Get follows the cursor until none remain.
+// Get retrieves a repository by ID (its name). It returns the repository's
+// metadata only. Tags and release channels are paginated collections; read
+// them with [Service.IterTags], [Service.GetTag] and
+// [Service.IterReleaseChannels].
 func (s *Service) Get(ctx context.Context, id string) (*OciRepo, error) {
 	resp, err := gen.GetOciRepo(ctx, s.client.GQLv2, s.client.Config.OrganizationID, id)
 	if err != nil {
@@ -165,29 +167,7 @@ func (s *Service) Get(ctx context.Context, id string) (*OciRepo, error) {
 	if resp.OciRepo.Id == "" {
 		return nil, fmt.Errorf("get oci repo %s: %w", id, gql.ErrNotFound)
 	}
-	repo, err := toOciRepo(resp.OciRepo)
-	if err != nil {
-		return nil, err
-	}
-
-	after := resp.OciRepo.Tags.Cursor.Next
-	for after != "" {
-		page, perr := gen.ListOciRepoTags(ctx, s.client.GQLv2, s.client.Config.OrganizationID, id, scalars.NewCursor(0, after))
-		if perr != nil {
-			return nil, gql.ClassifyError(fmt.Errorf("list oci repo %s tags: %w", id, perr))
-		}
-		var tags []types.OciRepoTag
-		if derr := decode.Decode(page.OciRepo.Tags.Items, &tags); derr != nil {
-			return nil, fmt.Errorf("decode oci repo %s tags: %w", id, derr)
-		}
-		repo.Tags = append(repo.Tags, tags...)
-		next := page.OciRepo.Tags.Cursor.Next
-		if next == after {
-			return nil, fmt.Errorf("list oci repo %s tags: server returned cursor %q twice", id, after)
-		}
-		after = next
-	}
-	return repo, nil
+	return toOciRepo(resp.OciRepo)
 }
 
 // Iter returns a lazy [iter.Seq2] over repositories matching input, fetching
@@ -318,37 +298,14 @@ func toOciRepo(v any) (*OciRepo, error) {
 		return nil, fmt.Errorf("decode oci repo: %w", err)
 	}
 
-	// Second-pass unwrap of the paginated `tags.items` and
-	// `releaseChannels.items` envelopes into the type's flat slices. Get
-	// selects these; List doesn't. The artifactType is also normalized
-	// here because the platform returns it as either the enum name or
-	// the OCI media-type string depending on the resolver.
-	type tagsPage struct {
-		Items []types.OciRepoTag `mapstructure:"items"`
+	// The artifactType is normalized because the platform returns it as
+	// either the enum name or the OCI media-type string depending on the
+	// resolver.
+	var w struct {
+		ArtifactType string `mapstructure:"artifactType"`
 	}
-	type channelsPage struct {
-		Items []types.OciRepoReleaseChannel `mapstructure:"items"`
-	}
-	type wrapper struct {
-		ArtifactType    string        `mapstructure:"artifactType"`
-		Tags            *tagsPage     `mapstructure:"tags"`
-		ReleaseChannels *channelsPage `mapstructure:"releaseChannels"`
-	}
-	var w wrapper
 	if err := decode.Decode(v, &w); err == nil {
 		r.ArtifactType = normalizeArtifactType(w.ArtifactType)
-		if w.Tags != nil {
-			r.Tags = w.Tags.Items
-		}
-		if w.ReleaseChannels != nil {
-			r.ReleaseChannels = w.ReleaseChannels.Items
-			for _, ch := range w.ReleaseChannels.Items {
-				if ch.Name == "latest" {
-					r.LatestTag = ch.Tag
-					break
-				}
-			}
-		}
 	}
 	return &r, nil
 }
