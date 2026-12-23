@@ -140,12 +140,6 @@ linters:
         linters:
           - dupl
 
-      # The tag and release channel page fetchers share a shape but call
-      # different generated queries and response types.
-      - path: massdriver/platform/ocirepos/tags\.go
-        linters:
-          - dupl
-
       # Absinthe socket dispatch is a switch on Phoenix frame events;
       # the breadth is the point of the function.
       - path: massdriver/internal/absinthe/socket\.go

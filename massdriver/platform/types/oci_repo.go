@@ -27,10 +27,9 @@ type OciRepo struct {
 	CreatedAt    time.Time      `json:"createdAt,omitzero" mapstructure:"createdAt"`
 	UpdatedAt    time.Time      `json:"updatedAt,omitzero" mapstructure:"updatedAt"`
 
-	// Tags (newest version first) and ReleaseChannels hold the first page,
-	// and are populated only by ocirepos.Get. A non-empty Next means more
-	// exist; continue with ocirepos.IterTags or IterReleaseChannels, passing
-	// Next as After.
+	// Tags (newest version first) and ReleaseChannels each hold one page,
+	// populated only by ocirepos.Get. A non-empty Next means more exist;
+	// pass it back to Get as TagsAfter or ChannelsAfter for the next page.
 	Tags            Page[OciRepoTag]            `json:"tags,omitzero" mapstructure:"-"`
 	ReleaseChannels Page[OciRepoReleaseChannel] `json:"releaseChannels,omitzero" mapstructure:"-"`
 	// LatestTag is the version the `latest` release channel resolves to: the

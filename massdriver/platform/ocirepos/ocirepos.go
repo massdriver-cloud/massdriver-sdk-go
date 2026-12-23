@@ -155,26 +155,34 @@ type UpdateInput struct {
 	Attributes map[string]any
 }
 
-// GetInput controls how much of a repository's tags and release channels
-// [Service.Get] fetches. Zero value fetches the server's default page size
-// (20) of each.
+// GetInput selects which page of a repository's tags and release channels
+// [Service.Get] returns. The zero value returns the first page of each at the
+// server's default size (20).
 type GetInput struct {
-	// TagsPageSize sets how many tags to fetch (1..100).
+	// TagsPageSize sets how many tags to return (1..100).
 	TagsPageSize int
-	// ChannelsPageSize sets how many release channels to fetch (1..100).
+	// TagsAfter is the Tags.Next cursor from a previous Get, selecting the
+	// following page of tags. Empty returns the first page.
+	TagsAfter string
+	// ChannelsPageSize sets how many release channels to return (1..100).
 	ChannelsPageSize int
+	// ChannelsAfter is the ReleaseChannels.Next cursor from a previous Get,
+	// selecting the following page of release channels. Empty returns the
+	// first page.
+	ChannelsAfter string
 }
 
-// Get retrieves a repository by ID (its name) along with the first page of its
-// tags (newest version first) and release channels, sized by input. If either
-// list has more, the returned page's Next is non-empty; continue with
-// [Service.IterTags] or [Service.IterReleaseChannels], passing it as After.
-// LatestTag is always set when a stable release exists, regardless of paging.
+// Get retrieves a repository by ID (its name) with one page of its tags
+// (newest version first) and one page of its release channels, as selected by
+// input. A non-empty Next on either page means more exist: call Get again
+// with it as TagsAfter or ChannelsAfter to walk them. LatestTag is set
+// whatever page is returned.
 //
-// To read one exact version without paging, use [Service.GetTag].
+// To read one exact version, use [Service.GetTag].
 func (s *Service) Get(ctx context.Context, id string, input GetInput) (*OciRepo, error) {
 	resp, err := gen.GetOciRepo(ctx, s.client.GQLv2, s.client.Config.OrganizationID, id,
-		scalars.NewCursor(input.TagsPageSize, ""), scalars.NewCursor(input.ChannelsPageSize, ""))
+		scalars.NewCursor(input.TagsPageSize, input.TagsAfter),
+		scalars.NewCursor(input.ChannelsPageSize, input.ChannelsAfter))
 	if err != nil {
 		return nil, gql.ClassifyError(fmt.Errorf("get oci repo %s: %w", id, err))
 	}

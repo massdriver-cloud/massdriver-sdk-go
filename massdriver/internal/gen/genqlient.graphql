@@ -2364,51 +2364,13 @@ query GetOciRepo(
   }
 }
 
-# @genqlient(for: "OciRepoTagsFilter.version", omitempty: true)
-# @genqlient(for: "OciRepoTagsFilter.channel", omitempty: true)
-query ListOciRepoTags(
-  $organizationId: ID!,
-  $id: ID!,
-  # @genqlient(omitempty: true, pointer: true)
-  $filter: OciRepoTagsFilter,
-  # @genqlient(omitempty: true, pointer: true)
-  $cursor: Cursor
-) {
+query GetOciRepoTag($organizationId: ID!, $id: ID!, $version: Semver!) {
   ociRepo(organizationId: $organizationId, id: $id) {
     id
-    tags(filter: $filter, cursor: $cursor) {
-      cursor {
-        next
-        previous
-      }
+    tags(filter: { version: $version }) {
       items {
         tag
         createdAt
-      }
-    }
-  }
-}
-
-# @genqlient(for: "OciRepoReleaseChannelsFilter.channel", omitempty: true)
-# @genqlient(for: "OciRepoReleaseChannelsFilter.stable", omitempty: true, pointer: true)
-query ListOciRepoReleaseChannels(
-  $organizationId: ID!,
-  $id: ID!,
-  # @genqlient(omitempty: true, pointer: true)
-  $filter: OciRepoReleaseChannelsFilter,
-  # @genqlient(omitempty: true, pointer: true)
-  $cursor: Cursor
-) {
-  ociRepo(organizationId: $organizationId, id: $id) {
-    id
-    releaseChannels(filter: $filter, cursor: $cursor) {
-      cursor {
-        next
-        previous
-      }
-      items {
-        name
-        tag
       }
     }
   }

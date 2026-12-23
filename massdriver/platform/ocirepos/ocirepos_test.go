@@ -56,7 +56,7 @@ func TestGet(t *testing.T) {
 	}
 }
 
-func TestGet_FirstPageOfTagsAndChannels(t *testing.T) {
+func TestGet_PagesOfTagsAndChannels(t *testing.T) {
 	gqlClient := gqltest.NewClient(gqltest.RespondWithData(map[string]any{
 		"ociRepo": map[string]any{
 			"id":           "aws-aurora-postgres",
@@ -76,7 +76,7 @@ func TestGet_FirstPageOfTagsAndChannels(t *testing.T) {
 		},
 	}))
 
-	got, err := newService(gqlClient).Get(t.Context(), "aws-aurora-postgres", ocirepos.GetInput{TagsPageSize: 2, ChannelsPageSize: 5})
+	got, err := newService(gqlClient).Get(t.Context(), "aws-aurora-postgres", ocirepos.GetInput{TagsPageSize: 2, TagsAfter: "tags-page-1", ChannelsPageSize: 5})
 	if err != nil {
 		t.Fatalf("Get: %v", err)
 	}
@@ -93,8 +93,11 @@ func TestGet_FirstPageOfTagsAndChannels(t *testing.T) {
 	reqs := gqlClient.Requests()
 	tagsCursor, _ := reqs[0].Variables["tagsCursor"].(map[string]any)
 	channelsCursor, _ := reqs[0].Variables["channelsCursor"].(map[string]any)
-	if tagsCursor["limit"] != float64(2) || channelsCursor["limit"] != float64(5) {
-		t.Errorf("cursors = %v / %v, want limits 2 and 5", reqs[0].Variables["tagsCursor"], reqs[0].Variables["channelsCursor"])
+	if tagsCursor["limit"] != float64(2) || tagsCursor["next"] != "tags-page-1" {
+		t.Errorf("tagsCursor = %v, want limit 2 and next tags-page-1", reqs[0].Variables["tagsCursor"])
+	}
+	if channelsCursor["limit"] != float64(5) || channelsCursor["next"] != nil {
+		t.Errorf("channelsCursor = %v, want limit 5 and no next", reqs[0].Variables["channelsCursor"])
 	}
 }
 
