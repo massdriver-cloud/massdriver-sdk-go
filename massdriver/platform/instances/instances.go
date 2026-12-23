@@ -364,6 +364,23 @@ func (s *Service) Orphan(ctx context.Context, id string, input OrphanInput) (*In
 	return toInstance(resp.OrphanInstance.Result)
 }
 
+// ForceUnlockState releases the lock on one step's Terraform/OpenTofu state,
+// for example after a run was killed while holding it. step is the step's
+// path from massdriver.yaml, such as "src". Only unlock state when no run is
+// using it: two runs writing the same state can corrupt it.
+//
+// The returned [Instance] is slim (id, name, status only).
+func (s *Service) ForceUnlockState(ctx context.Context, id, step string) (*Instance, error) {
+	resp, err := gen.ForceUnlockInstanceState(ctx, s.client.GQLv2, s.client.Config.OrganizationID, id, step)
+	if err != nil {
+		return nil, gql.ClassifyError(fmt.Errorf("force unlock state of instance %s step %s: %w", id, step, err))
+	}
+	if err := gql.CheckMutation("force unlock instance state", resp.ForceUnlockInstanceState.Successful, resp.ForceUnlockInstanceState.Messages); err != nil {
+		return nil, err
+	}
+	return toInstance(resp.ForceUnlockInstanceState.Result)
+}
+
 // Copy copies configuration from sourceID to destinationID. Source and
 // destination must be instances of the same component. Source params
 // (minus any fields marked non-copyable in the bundle) are written to
