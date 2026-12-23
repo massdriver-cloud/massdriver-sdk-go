@@ -141,3 +141,14 @@ func TestIterReleaseChannels_AutoPaginates(t *testing.T) {
 		t.Errorf("expected 2 requests, got %d", len(reqs))
 	}
 }
+
+func TestIterTags_NoChannelSendsNoFilter(t *testing.T) {
+	gqlClient := gqltest.NewClient(tagsResponse("", "0.1.3"))
+
+	if _, err := types.Collect(newService(gqlClient).IterTags(t.Context(), "aws-aurora-postgres", ocirepos.ListTagsInput{})); err != nil {
+		t.Fatalf("IterTags: %v", err)
+	}
+	if filter, ok := gqlClient.Requests()[0].Variables["filter"]; ok {
+		t.Errorf("filter = %v, want omitted", filter)
+	}
+}

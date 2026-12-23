@@ -59,8 +59,10 @@ type ListReleaseChannelsInput struct {
 }
 
 // GetTag returns the tag with exactly this version, in a single request.
-// version must be a valid semantic version; a release channel name such as
-// `latest` or `~1` is not one (see [Service.IterReleaseChannels]).
+// version must be a valid semantic version: the server rejects anything else,
+// including release channel names such as `latest` or `~1`, with an error that
+// is not [gql.ErrNotFound]. Resolve channel names with [Service.Get] or
+// [Service.IterReleaseChannels].
 //
 // Returns [gql.ErrNotFound] (wrapped, match with [errors.Is]) when the
 // repository does not exist or has no such version.
@@ -98,7 +100,10 @@ func (s *Service) ListTagsPage(ctx context.Context, repoID string, input ListTag
 }
 
 func (s *Service) tagsPage(repoID string, input ListTagsInput) paging.FetchFunc[Tag] {
-	filter := &gen.OciRepoTagsFilter{Channel: gen.OciRepoChannel(input.Channel)}
+	var filter *gen.OciRepoTagsFilter
+	if input.Channel != "" {
+		filter = &gen.OciRepoTagsFilter{Channel: gen.OciRepoChannel(input.Channel)}
+	}
 	return paging.DecodeFetch[Tag](input.PageSize, "oci repo tag", func(ctx context.Context, cursor *scalars.Cursor) (paging.RawPage, error) {
 		resp, err := gen.ListOciRepoTags(ctx, s.client.GQLv2, s.client.Config.OrganizationID, repoID, filter, cursor)
 		if err != nil {
@@ -134,7 +139,10 @@ func (s *Service) ListReleaseChannelsPage(ctx context.Context, repoID string, in
 }
 
 func (s *Service) releaseChannelsPage(repoID string, input ListReleaseChannelsInput) paging.FetchFunc[ReleaseChannel] {
-	filter := &gen.OciRepoReleaseChannelsFilter{Channel: gen.OciRepoChannel(input.Channel)}
+	var filter *gen.OciRepoReleaseChannelsFilter
+	if input.Channel != "" {
+		filter = &gen.OciRepoReleaseChannelsFilter{Channel: gen.OciRepoChannel(input.Channel)}
+	}
 	return paging.DecodeFetch[ReleaseChannel](input.PageSize, "oci repo release channel", func(ctx context.Context, cursor *scalars.Cursor) (paging.RawPage, error) {
 		resp, err := gen.ListOciRepoReleaseChannels(ctx, s.client.GQLv2, s.client.Config.OrganizationID, repoID, filter, cursor)
 		if err != nil {

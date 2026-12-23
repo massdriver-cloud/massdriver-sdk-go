@@ -43644,7 +43644,7 @@ query GetOciRepo ($organizationId: ID!, $id: ID!, $tagsCursor: Cursor, $channels
 				tag
 			}
 		}
-		latest: tags(filter: {channel:STABLE}, cursor: {limit:1}) {
+		latest: tags(filter: {channel:STABLE}, sort: {field:VERSION,order:DESC}, cursor: {limit:1}) {
 			items {
 				tag
 			}
