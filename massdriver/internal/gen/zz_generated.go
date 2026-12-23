@@ -12148,6 +12148,166 @@ func (v *ExportResourceResponse) GetExportResource() ExportResourceExportResourc
 	return v.ExportResource
 }
 
+// ForceUnlockInstanceStateForceUnlockInstanceStateInstancePayload includes the requested fields of the GraphQL type InstancePayload.
+type ForceUnlockInstanceStateForceUnlockInstanceStateInstancePayload struct {
+	// The object created/updated/deleted by the mutation. May be null if mutation failed.
+	Result ForceUnlockInstanceStateForceUnlockInstanceStateInstancePayloadResultInstance `json:"result"`
+	// Indicates if the mutation completed successfully or not.
+	Successful bool `json:"successful"`
+	// A list of failed validations. May be blank or null if mutation succeeded.
+	Messages []ForceUnlockInstanceStateForceUnlockInstanceStateInstancePayloadMessagesValidationMessage `json:"messages"`
+}
+
+// GetResult returns ForceUnlockInstanceStateForceUnlockInstanceStateInstancePayload.Result, and is useful for accessing the field via an interface.
+func (v *ForceUnlockInstanceStateForceUnlockInstanceStateInstancePayload) GetResult() ForceUnlockInstanceStateForceUnlockInstanceStateInstancePayloadResultInstance {
+	return v.Result
+}
+
+// GetSuccessful returns ForceUnlockInstanceStateForceUnlockInstanceStateInstancePayload.Successful, and is useful for accessing the field via an interface.
+func (v *ForceUnlockInstanceStateForceUnlockInstanceStateInstancePayload) GetSuccessful() bool {
+	return v.Successful
+}
+
+// GetMessages returns ForceUnlockInstanceStateForceUnlockInstanceStateInstancePayload.Messages, and is useful for accessing the field via an interface.
+func (v *ForceUnlockInstanceStateForceUnlockInstanceStateInstancePayload) GetMessages() []ForceUnlockInstanceStateForceUnlockInstanceStateInstancePayloadMessagesValidationMessage {
+	return v.Messages
+}
+
+// ForceUnlockInstanceStateForceUnlockInstanceStateInstancePayloadMessagesValidationMessage includes the requested fields of the GraphQL type ValidationMessage.
+// The GraphQL type's documentation follows.
+//
+// Validation messages are returned when mutation input does not meet the requirements.
+// While client-side validation is highly recommended to provide the best User Experience,
+// All inputs will always be validated server-side.
+//
+// Some examples of validations are:
+//
+// * Username must be at least 10 characters
+// * Email field does not contain an email address
+// * Birth Date is required
+//
+// While GraphQL has support for required values, mutation data fields are always
+// set to optional in our API. This allows 'required field' messages
+// to be returned in the same manner as other validations. The only exceptions
+// are id fields, which may be required to perform updates or deletes.
+type ForceUnlockInstanceStateForceUnlockInstanceStateInstancePayloadMessagesValidationMessage struct {
+	// A unique error code for the type of validation used.
+	Code string `json:"code"`
+	// The input field that the error applies to. The field can be used to
+	// identify which field the error message should be displayed next to in the
+	// presentation layer.
+	//
+	// If there are multiple errors to display for a field, multiple validation
+	// messages will be in the result.
+	//
+	// This field may be null in cases where an error cannot be applied to a specific field.
+	Field string `json:"field"`
+	// A friendly error message, appropriate for display to the end user.
+	//
+	// The message is interpolated to include the appropriate variables.
+	//
+	// Example: `Username must be at least 10 characters`
+	//
+	// This message may change without notice, so we do not recommend you match against the text.
+	// Instead, use the *code* field for matching.
+	Message string `json:"message"`
+}
+
+// GetCode returns ForceUnlockInstanceStateForceUnlockInstanceStateInstancePayloadMessagesValidationMessage.Code, and is useful for accessing the field via an interface.
+func (v *ForceUnlockInstanceStateForceUnlockInstanceStateInstancePayloadMessagesValidationMessage) GetCode() string {
+	return v.Code
+}
+
+// GetField returns ForceUnlockInstanceStateForceUnlockInstanceStateInstancePayloadMessagesValidationMessage.Field, and is useful for accessing the field via an interface.
+func (v *ForceUnlockInstanceStateForceUnlockInstanceStateInstancePayloadMessagesValidationMessage) GetField() string {
+	return v.Field
+}
+
+// GetMessage returns ForceUnlockInstanceStateForceUnlockInstanceStateInstancePayloadMessagesValidationMessage.Message, and is useful for accessing the field via an interface.
+func (v *ForceUnlockInstanceStateForceUnlockInstanceStateInstancePayloadMessagesValidationMessage) GetMessage() string {
+	return v.Message
+}
+
+// ForceUnlockInstanceStateForceUnlockInstanceStateInstancePayloadResultInstance includes the requested fields of the GraphQL type Instance.
+// The GraphQL type's documentation follows.
+//
+// A deployed piece of infrastructure in an environment.
+//
+// An instance is the **runtime representation** of a component. When you add a
+// "database" component to your blueprint and deploy it to the `staging`
+// environment, Massdriver creates an instance that tracks the database's
+// configuration, deployment state, costs, and produced resources.
+//
+// **Lifecycle:** Instances progress through a well-defined set of states:
+//
+// ```mermaid
+// stateDiagram-v2
+// [*] --> INITIALIZED: "Component added to environment"
+// INITIALIZED --> PROVISIONED: "Deployment succeeds"
+// INITIALIZED --> FAILED: "Deployment fails"
+// PROVISIONED --> PROVISIONED: "Redeploy / update"
+// PROVISIONED --> DECOMMISSIONED: "Decommission succeeds"
+// PROVISIONED --> FAILED: "Deployment fails"
+// FAILED --> PROVISIONED: "Retry succeeds"
+// FAILED --> DECOMMISSIONED: "Decommission"
+// ```
+//
+// **Version resolution:** Each instance has a `version` constraint (e.g., `~1.0`)
+// and a `releaseStrategy` (stable or development). Together these determine
+// the `resolvedVersion` that will be used on the next deployment. Compare
+// `resolvedVersion` with `deployedVersion` to see if a redeployment is needed,
+// or check `availableUpgrade` for newer matching releases.
+type ForceUnlockInstanceStateForceUnlockInstanceStateInstancePayloadResultInstance struct {
+	Id string `json:"id"`
+	// Name of the instance.
+	Name string `json:"name"`
+	// Current lifecycle state of the instance.
+	Status InstanceStatus `json:"status"`
+}
+
+// GetId returns ForceUnlockInstanceStateForceUnlockInstanceStateInstancePayloadResultInstance.Id, and is useful for accessing the field via an interface.
+func (v *ForceUnlockInstanceStateForceUnlockInstanceStateInstancePayloadResultInstance) GetId() string {
+	return v.Id
+}
+
+// GetName returns ForceUnlockInstanceStateForceUnlockInstanceStateInstancePayloadResultInstance.Name, and is useful for accessing the field via an interface.
+func (v *ForceUnlockInstanceStateForceUnlockInstanceStateInstancePayloadResultInstance) GetName() string {
+	return v.Name
+}
+
+// GetStatus returns ForceUnlockInstanceStateForceUnlockInstanceStateInstancePayloadResultInstance.Status, and is useful for accessing the field via an interface.
+func (v *ForceUnlockInstanceStateForceUnlockInstanceStateInstancePayloadResultInstance) GetStatus() InstanceStatus {
+	return v.Status
+}
+
+// ForceUnlockInstanceStateResponse is returned by ForceUnlockInstanceState on success.
+type ForceUnlockInstanceStateResponse struct {
+	// Remove the Terraform/OpenTofu state lock on one step of an instance, whatever run holds it.
+	//
+	// Use this when a deployment ended without releasing its lock, so every later deployment
+	// of that step fails with "state is already locked". This is the same as
+	// `tofu force-unlock`. If a deployment is still running and holds the lock, removing it
+	// lets a second run write the same state at the same time and can corrupt it. Check that
+	// no deployment of the instance is running first.
+	//
+	// Requires `instance:deploy` on the instance.
+	//
+	// ```graphql
+	// mutation {
+	// forceUnlockInstanceState(organizationId: "my-org", id: "ecomm-prod-db", step: "src") {
+	// successful
+	// result { id }
+	// }
+	// }
+	// ```
+	ForceUnlockInstanceState ForceUnlockInstanceStateForceUnlockInstanceStateInstancePayload `json:"forceUnlockInstanceState"`
+}
+
+// GetForceUnlockInstanceState returns ForceUnlockInstanceStateResponse.ForceUnlockInstanceState, and is useful for accessing the field via an interface.
+func (v *ForceUnlockInstanceStateResponse) GetForceUnlockInstanceState() ForceUnlockInstanceStateForceUnlockInstanceStateInstancePayload {
+	return v.ForceUnlockInstanceState
+}
+
 // ForkEnvironmentForkEnvironmentEnvironmentPayload includes the requested fields of the GraphQL type EnvironmentPayload.
 type ForkEnvironmentForkEnvironmentEnvironmentPayload struct {
 	// The object created/updated/deleted by the mutation. May be null if mutation failed.
@@ -38521,6 +38681,22 @@ func (v *__ExportResourceInput) GetId() string { return v.Id }
 // GetFormat returns __ExportResourceInput.Format, and is useful for accessing the field via an interface.
 func (v *__ExportResourceInput) GetFormat() string { return v.Format }
 
+// __ForceUnlockInstanceStateInput is used internally by genqlient
+type __ForceUnlockInstanceStateInput struct {
+	OrganizationId string `json:"organizationId"`
+	Id             string `json:"id"`
+	Step           string `json:"step"`
+}
+
+// GetOrganizationId returns __ForceUnlockInstanceStateInput.OrganizationId, and is useful for accessing the field via an interface.
+func (v *__ForceUnlockInstanceStateInput) GetOrganizationId() string { return v.OrganizationId }
+
+// GetId returns __ForceUnlockInstanceStateInput.Id, and is useful for accessing the field via an interface.
+func (v *__ForceUnlockInstanceStateInput) GetId() string { return v.Id }
+
+// GetStep returns __ForceUnlockInstanceStateInput.Step, and is useful for accessing the field via an interface.
+func (v *__ForceUnlockInstanceStateInput) GetStep() string { return v.Step }
+
 // __ForkEnvironmentInput is used internally by genqlient
 type __ForkEnvironmentInput struct {
 	OrganizationId string               `json:"organizationId"`
@@ -42365,6 +42541,54 @@ func ExportResource(
 	}
 
 	data_ = &ExportResourceResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The mutation executed by ForceUnlockInstanceState.
+const ForceUnlockInstanceState_Operation = `
+mutation ForceUnlockInstanceState ($organizationId: ID!, $id: ID!, $step: String!) {
+	forceUnlockInstanceState(organizationId: $organizationId, id: $id, step: $step) {
+		result {
+			id
+			name
+			status
+		}
+		successful
+		messages {
+			code
+			field
+			message
+		}
+	}
+}
+`
+
+func ForceUnlockInstanceState(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	organizationId string,
+	id string,
+	step string,
+) (data_ *ForceUnlockInstanceStateResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "ForceUnlockInstanceState",
+		Query:  ForceUnlockInstanceState_Operation,
+		Variables: &__ForceUnlockInstanceStateInput{
+			OrganizationId: organizationId,
+			Id:             id,
+			Step:           step,
+		},
+	}
+
+	data_ = &ForceUnlockInstanceStateResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(

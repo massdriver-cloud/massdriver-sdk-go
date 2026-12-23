@@ -344,6 +344,59 @@ func TestOrphan(t *testing.T) {
 	}
 }
 
+func TestForceUnlockState(t *testing.T) {
+	gqlClient := gqltest.NewClient(
+		gqltest.RespondWithData(map[string]any{
+			"forceUnlockInstanceState": map[string]any{
+				"result": map[string]any{
+					"id":     "ecomm-prod-database",
+					"name":   "Primary Database",
+					"status": "PROVISIONED",
+				},
+				"successful": true,
+			},
+		}),
+	)
+
+	got, err := newService(gqlClient).ForceUnlockState(t.Context(), "ecomm-prod-database", "src")
+	if err != nil {
+		t.Fatalf("ForceUnlockState: %v", err)
+	}
+	if got.ID != "ecomm-prod-database" {
+		t.Errorf("ID = %q, want ecomm-prod-database", got.ID)
+	}
+
+	reqs := gqlClient.Requests()
+	if len(reqs) != 1 {
+		t.Fatalf("expected 1 request, got %d", len(reqs))
+	}
+	if reqs[0].Variables["id"] != "ecomm-prod-database" {
+		t.Errorf("id variable = %v, want ecomm-prod-database", reqs[0].Variables["id"])
+	}
+	if reqs[0].Variables["step"] != "src" {
+		t.Errorf("step variable = %v, want src", reqs[0].Variables["step"])
+	}
+}
+
+func TestForceUnlockState_MutationFailure(t *testing.T) {
+	gqlClient := gqltest.NewClient(
+		gqltest.RespondWithData(map[string]any{
+			"forceUnlockInstanceState": map[string]any{
+				"result":     nil,
+				"successful": false,
+				"messages": []map[string]any{
+					{"code": "not_found", "field": "step", "message": "step not found"},
+				},
+			},
+		}),
+	)
+
+	_, err := newService(gqlClient).ForceUnlockState(t.Context(), "ecomm-prod-database", "nope")
+	if _, ok := gql.AsMutationFailedError(err); !ok {
+		t.Fatalf("expected *gql.MutationFailedError, got %T: %v", err, err)
+	}
+}
+
 func TestOrphan_MutationFailure(t *testing.T) {
 	gqlClient := gqltest.NewClient(
 		gqltest.RespondWithData(map[string]any{

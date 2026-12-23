@@ -2041,6 +2041,22 @@ mutation OrphanInstance($organizationId: ID!, $id: ID!, $input: OrphanInstanceIn
   }
 }
 
+mutation ForceUnlockInstanceState($organizationId: ID!, $id: ID!, $step: String!) {
+  forceUnlockInstanceState(organizationId: $organizationId, id: $id, step: $step) {
+    result {
+      id
+      name
+      status
+    }
+    successful
+    messages {
+      code
+      field
+      message
+    }
+  }
+}
+
 # INSTANCE ALARMS
 
 query GetInstanceAlarm($organizationId: ID!, $id: UUID!) {
