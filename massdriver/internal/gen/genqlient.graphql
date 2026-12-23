@@ -2317,7 +2317,14 @@ mutation RemoveRemoteReference($organizationId: ID!, $instanceId: ID!, $input: R
 
 # OCI REPOS
 
-query GetOciRepo($organizationId: ID!, $id: ID!) {
+query GetOciRepo(
+  $organizationId: ID!,
+  $id: ID!,
+  # @genqlient(omitempty: true, pointer: true)
+  $tagsCursor: Cursor,
+  # @genqlient(omitempty: true, pointer: true)
+  $channelsCursor: Cursor
+) {
   ociRepo(organizationId: $organizationId, id: $id) {
     id
     name
@@ -2329,6 +2336,31 @@ query GetOciRepo($organizationId: ID!, $id: ID!) {
     sourceUrl
     createdAt
     updatedAt
+    tags(cursor: $tagsCursor) {
+      cursor {
+        next
+        previous
+      }
+      items {
+        tag
+        createdAt
+      }
+    }
+    releaseChannels(cursor: $channelsCursor) {
+      cursor {
+        next
+        previous
+      }
+      items {
+        name
+        tag
+      }
+    }
+    latest: tags(filter: { channel: STABLE }, cursor: { limit: 1 }) {
+      items {
+        tag
+      }
+    }
   }
 }
 

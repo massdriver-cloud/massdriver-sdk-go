@@ -17563,6 +17563,21 @@ type GetOciRepoOciRepo struct {
 	CreatedAt time.Time `json:"createdAt"`
 	// Timestamp when this repository was last modified (UTC).
 	UpdatedAt time.Time `json:"updatedAt"`
+	// Paginated list of published version tags in this repository.
+	//
+	// Each tag represents a single immutable bundle release. Defaults to newest
+	// version first (`version` descending).
+	Tags GetOciRepoOciRepoTagsOciRepoTagsPage `json:"tags"`
+	// Paginated list of release channels for this repository.
+	//
+	// Each channel is a version constraint that auto-resolves to the latest matching
+	// tag. Use the `channel` filter to show only stable or only development channels.
+	ReleaseChannels GetOciRepoOciRepoReleaseChannelsOciRepoReleaseChannelsPage `json:"releaseChannels"`
+	// Paginated list of published version tags in this repository.
+	//
+	// Each tag represents a single immutable bundle release. Defaults to newest
+	// version first (`version` descending).
+	Latest GetOciRepoOciRepoLatestOciRepoTagsPage `json:"latest"`
 }
 
 // GetId returns GetOciRepoOciRepo.Id, and is useful for accessing the field via an interface.
@@ -17594,6 +17609,17 @@ func (v *GetOciRepoOciRepo) GetCreatedAt() time.Time { return v.CreatedAt }
 
 // GetUpdatedAt returns GetOciRepoOciRepo.UpdatedAt, and is useful for accessing the field via an interface.
 func (v *GetOciRepoOciRepo) GetUpdatedAt() time.Time { return v.UpdatedAt }
+
+// GetTags returns GetOciRepoOciRepo.Tags, and is useful for accessing the field via an interface.
+func (v *GetOciRepoOciRepo) GetTags() GetOciRepoOciRepoTagsOciRepoTagsPage { return v.Tags }
+
+// GetReleaseChannels returns GetOciRepoOciRepo.ReleaseChannels, and is useful for accessing the field via an interface.
+func (v *GetOciRepoOciRepo) GetReleaseChannels() GetOciRepoOciRepoReleaseChannelsOciRepoReleaseChannelsPage {
+	return v.ReleaseChannels
+}
+
+// GetLatest returns GetOciRepoOciRepo.Latest, and is useful for accessing the field via an interface.
+func (v *GetOciRepoOciRepo) GetLatest() GetOciRepoOciRepoLatestOciRepoTagsPage { return v.Latest }
 
 func (v *GetOciRepoOciRepo) UnmarshalJSON(b []byte) error {
 
@@ -17648,6 +17674,12 @@ type __premarshalGetOciRepoOciRepo struct {
 	CreatedAt time.Time `json:"createdAt"`
 
 	UpdatedAt time.Time `json:"updatedAt"`
+
+	Tags GetOciRepoOciRepoTagsOciRepoTagsPage `json:"tags"`
+
+	ReleaseChannels GetOciRepoOciRepoReleaseChannelsOciRepoReleaseChannelsPage `json:"releaseChannels"`
+
+	Latest GetOciRepoOciRepoLatestOciRepoTagsPage `json:"latest"`
 }
 
 func (v *GetOciRepoOciRepo) MarshalJSON() ([]byte, error) {
@@ -17682,7 +17714,173 @@ func (v *GetOciRepoOciRepo) __premarshalJSON() (*__premarshalGetOciRepoOciRepo, 
 	retval.SourceUrl = v.SourceUrl
 	retval.CreatedAt = v.CreatedAt
 	retval.UpdatedAt = v.UpdatedAt
+	retval.Tags = v.Tags
+	retval.ReleaseChannels = v.ReleaseChannels
+	retval.Latest = v.Latest
 	return &retval, nil
+}
+
+// GetOciRepoOciRepoLatestOciRepoTagsPage includes the requested fields of the GraphQL type OciRepoTagsPage.
+type GetOciRepoOciRepoLatestOciRepoTagsPage struct {
+	// A list of type oci_repo_tag.
+	Items []GetOciRepoOciRepoLatestOciRepoTagsPageItemsOciRepoTag `json:"items"`
+}
+
+// GetItems returns GetOciRepoOciRepoLatestOciRepoTagsPage.Items, and is useful for accessing the field via an interface.
+func (v *GetOciRepoOciRepoLatestOciRepoTagsPage) GetItems() []GetOciRepoOciRepoLatestOciRepoTagsPageItemsOciRepoTag {
+	return v.Items
+}
+
+// GetOciRepoOciRepoLatestOciRepoTagsPageItemsOciRepoTag includes the requested fields of the GraphQL type OciRepoTag.
+// The GraphQL type's documentation follows.
+//
+// A published version tag in an OCI repository.
+//
+// Each tag corresponds to a single bundle release. Tags are immutable -- once
+// a version is published, its contents cannot change. Development tags use
+// a `-dev.TIMESTAMP` suffix (e.g., `1.2.3-dev.20060102T150405Z`).
+type GetOciRepoOciRepoLatestOciRepoTagsPageItemsOciRepoTag struct {
+	// The semantic version string (e.g., `1.2.3` or `1.2.3-dev.20060102T150405Z`).
+	Tag string `json:"tag"`
+}
+
+// GetTag returns GetOciRepoOciRepoLatestOciRepoTagsPageItemsOciRepoTag.Tag, and is useful for accessing the field via an interface.
+func (v *GetOciRepoOciRepoLatestOciRepoTagsPageItemsOciRepoTag) GetTag() string { return v.Tag }
+
+// GetOciRepoOciRepoReleaseChannelsOciRepoReleaseChannelsPage includes the requested fields of the GraphQL type OciRepoReleaseChannelsPage.
+type GetOciRepoOciRepoReleaseChannelsOciRepoReleaseChannelsPage struct {
+	// Pagination cursors for navigating between pages.
+	Cursor GetOciRepoOciRepoReleaseChannelsOciRepoReleaseChannelsPageCursorPaginationCursor `json:"cursor"`
+	// A list of type oci_repo_release_channel.
+	Items []GetOciRepoOciRepoReleaseChannelsOciRepoReleaseChannelsPageItemsOciRepoReleaseChannel `json:"items"`
+}
+
+// GetCursor returns GetOciRepoOciRepoReleaseChannelsOciRepoReleaseChannelsPage.Cursor, and is useful for accessing the field via an interface.
+func (v *GetOciRepoOciRepoReleaseChannelsOciRepoReleaseChannelsPage) GetCursor() GetOciRepoOciRepoReleaseChannelsOciRepoReleaseChannelsPageCursorPaginationCursor {
+	return v.Cursor
+}
+
+// GetItems returns GetOciRepoOciRepoReleaseChannelsOciRepoReleaseChannelsPage.Items, and is useful for accessing the field via an interface.
+func (v *GetOciRepoOciRepoReleaseChannelsOciRepoReleaseChannelsPage) GetItems() []GetOciRepoOciRepoReleaseChannelsOciRepoReleaseChannelsPageItemsOciRepoReleaseChannel {
+	return v.Items
+}
+
+// GetOciRepoOciRepoReleaseChannelsOciRepoReleaseChannelsPageCursorPaginationCursor includes the requested fields of the GraphQL type PaginationCursor.
+// The GraphQL type's documentation follows.
+//
+// Pagination cursors returned with every paginated response.
+//
+// Contains opaque cursor strings for navigating forward and backward through results.
+// A `null` value for `next` indicates you have reached the last page; a `null` value
+// for `previous` indicates you are on the first page.
+type GetOciRepoOciRepoReleaseChannelsOciRepoReleaseChannelsPageCursorPaginationCursor struct {
+	// Cursor for the next page. `null` if there are no more results.
+	Next string `json:"next"`
+	// Cursor for the previous page. `null` if this is the first page.
+	Previous string `json:"previous"`
+}
+
+// GetNext returns GetOciRepoOciRepoReleaseChannelsOciRepoReleaseChannelsPageCursorPaginationCursor.Next, and is useful for accessing the field via an interface.
+func (v *GetOciRepoOciRepoReleaseChannelsOciRepoReleaseChannelsPageCursorPaginationCursor) GetNext() string {
+	return v.Next
+}
+
+// GetPrevious returns GetOciRepoOciRepoReleaseChannelsOciRepoReleaseChannelsPageCursorPaginationCursor.Previous, and is useful for accessing the field via an interface.
+func (v *GetOciRepoOciRepoReleaseChannelsOciRepoReleaseChannelsPageCursorPaginationCursor) GetPrevious() string {
+	return v.Previous
+}
+
+// GetOciRepoOciRepoReleaseChannelsOciRepoReleaseChannelsPageItemsOciRepoReleaseChannel includes the requested fields of the GraphQL type OciRepoReleaseChannel.
+// The GraphQL type's documentation follows.
+//
+// A release channel within an OCI repository.
+//
+// Release channels are auto-resolving version constraints. Each channel points to
+// the latest published tag that matches its constraint. As new versions are
+// published, channels automatically update to point to the newest match.
+//
+// For example, channel `~1` always resolves to the highest `1.x.x` stable tag.
+// If `1.2.3` is the latest, the channel points there. When `1.3.0` is published,
+// the channel automatically advances.
+type GetOciRepoOciRepoReleaseChannelsOciRepoReleaseChannelsPageItemsOciRepoReleaseChannel struct {
+	// The channel constraint expression (e.g., `~1`, `~1.2`, `latest`, `latest+dev`).
+	Name string `json:"name"`
+	// The fully resolved semver version this channel currently points to.
+	Tag string `json:"tag"`
+}
+
+// GetName returns GetOciRepoOciRepoReleaseChannelsOciRepoReleaseChannelsPageItemsOciRepoReleaseChannel.Name, and is useful for accessing the field via an interface.
+func (v *GetOciRepoOciRepoReleaseChannelsOciRepoReleaseChannelsPageItemsOciRepoReleaseChannel) GetName() string {
+	return v.Name
+}
+
+// GetTag returns GetOciRepoOciRepoReleaseChannelsOciRepoReleaseChannelsPageItemsOciRepoReleaseChannel.Tag, and is useful for accessing the field via an interface.
+func (v *GetOciRepoOciRepoReleaseChannelsOciRepoReleaseChannelsPageItemsOciRepoReleaseChannel) GetTag() string {
+	return v.Tag
+}
+
+// GetOciRepoOciRepoTagsOciRepoTagsPage includes the requested fields of the GraphQL type OciRepoTagsPage.
+type GetOciRepoOciRepoTagsOciRepoTagsPage struct {
+	// Pagination cursors for navigating between pages.
+	Cursor GetOciRepoOciRepoTagsOciRepoTagsPageCursorPaginationCursor `json:"cursor"`
+	// A list of type oci_repo_tag.
+	Items []GetOciRepoOciRepoTagsOciRepoTagsPageItemsOciRepoTag `json:"items"`
+}
+
+// GetCursor returns GetOciRepoOciRepoTagsOciRepoTagsPage.Cursor, and is useful for accessing the field via an interface.
+func (v *GetOciRepoOciRepoTagsOciRepoTagsPage) GetCursor() GetOciRepoOciRepoTagsOciRepoTagsPageCursorPaginationCursor {
+	return v.Cursor
+}
+
+// GetItems returns GetOciRepoOciRepoTagsOciRepoTagsPage.Items, and is useful for accessing the field via an interface.
+func (v *GetOciRepoOciRepoTagsOciRepoTagsPage) GetItems() []GetOciRepoOciRepoTagsOciRepoTagsPageItemsOciRepoTag {
+	return v.Items
+}
+
+// GetOciRepoOciRepoTagsOciRepoTagsPageCursorPaginationCursor includes the requested fields of the GraphQL type PaginationCursor.
+// The GraphQL type's documentation follows.
+//
+// Pagination cursors returned with every paginated response.
+//
+// Contains opaque cursor strings for navigating forward and backward through results.
+// A `null` value for `next` indicates you have reached the last page; a `null` value
+// for `previous` indicates you are on the first page.
+type GetOciRepoOciRepoTagsOciRepoTagsPageCursorPaginationCursor struct {
+	// Cursor for the next page. `null` if there are no more results.
+	Next string `json:"next"`
+	// Cursor for the previous page. `null` if this is the first page.
+	Previous string `json:"previous"`
+}
+
+// GetNext returns GetOciRepoOciRepoTagsOciRepoTagsPageCursorPaginationCursor.Next, and is useful for accessing the field via an interface.
+func (v *GetOciRepoOciRepoTagsOciRepoTagsPageCursorPaginationCursor) GetNext() string { return v.Next }
+
+// GetPrevious returns GetOciRepoOciRepoTagsOciRepoTagsPageCursorPaginationCursor.Previous, and is useful for accessing the field via an interface.
+func (v *GetOciRepoOciRepoTagsOciRepoTagsPageCursorPaginationCursor) GetPrevious() string {
+	return v.Previous
+}
+
+// GetOciRepoOciRepoTagsOciRepoTagsPageItemsOciRepoTag includes the requested fields of the GraphQL type OciRepoTag.
+// The GraphQL type's documentation follows.
+//
+// A published version tag in an OCI repository.
+//
+// Each tag corresponds to a single bundle release. Tags are immutable -- once
+// a version is published, its contents cannot change. Development tags use
+// a `-dev.TIMESTAMP` suffix (e.g., `1.2.3-dev.20060102T150405Z`).
+type GetOciRepoOciRepoTagsOciRepoTagsPageItemsOciRepoTag struct {
+	// The semantic version string (e.g., `1.2.3` or `1.2.3-dev.20060102T150405Z`).
+	Tag string `json:"tag"`
+	// Timestamp when this version was published (UTC).
+	CreatedAt time.Time `json:"createdAt"`
+}
+
+// GetTag returns GetOciRepoOciRepoTagsOciRepoTagsPageItemsOciRepoTag.Tag, and is useful for accessing the field via an interface.
+func (v *GetOciRepoOciRepoTagsOciRepoTagsPageItemsOciRepoTag) GetTag() string { return v.Tag }
+
+// GetCreatedAt returns GetOciRepoOciRepoTagsOciRepoTagsPageItemsOciRepoTag.CreatedAt, and is useful for accessing the field via an interface.
+func (v *GetOciRepoOciRepoTagsOciRepoTagsPageItemsOciRepoTag) GetCreatedAt() time.Time {
+	return v.CreatedAt
 }
 
 // GetOciRepoResponse is returned by GetOciRepo on success.
@@ -38810,8 +39008,10 @@ func (v *__GetInstanceInput) GetId() string { return v.Id }
 
 // __GetOciRepoInput is used internally by genqlient
 type __GetOciRepoInput struct {
-	OrganizationId string `json:"organizationId"`
-	Id             string `json:"id"`
+	OrganizationId string          `json:"organizationId"`
+	Id             string          `json:"id"`
+	TagsCursor     *scalars.Cursor `json:"tagsCursor,omitempty"`
+	ChannelsCursor *scalars.Cursor `json:"channelsCursor,omitempty"`
 }
 
 // GetOrganizationId returns __GetOciRepoInput.OrganizationId, and is useful for accessing the field via an interface.
@@ -38819,6 +39019,12 @@ func (v *__GetOciRepoInput) GetOrganizationId() string { return v.OrganizationId
 
 // GetId returns __GetOciRepoInput.Id, and is useful for accessing the field via an interface.
 func (v *__GetOciRepoInput) GetId() string { return v.Id }
+
+// GetTagsCursor returns __GetOciRepoInput.TagsCursor, and is useful for accessing the field via an interface.
+func (v *__GetOciRepoInput) GetTagsCursor() *scalars.Cursor { return v.TagsCursor }
+
+// GetChannelsCursor returns __GetOciRepoInput.ChannelsCursor, and is useful for accessing the field via an interface.
+func (v *__GetOciRepoInput) GetChannelsCursor() *scalars.Cursor { return v.ChannelsCursor }
 
 // __GetOrganizationInput is used internally by genqlient
 type __GetOrganizationInput struct {
@@ -43406,7 +43612,7 @@ func GetInstanceAlarm(
 
 // The query executed by GetOciRepo.
 const GetOciRepo_Operation = `
-query GetOciRepo ($organizationId: ID!, $id: ID!) {
+query GetOciRepo ($organizationId: ID!, $id: ID!, $tagsCursor: Cursor, $channelsCursor: Cursor) {
 	ociRepo(organizationId: $organizationId, id: $id) {
 		id
 		name
@@ -43418,6 +43624,31 @@ query GetOciRepo ($organizationId: ID!, $id: ID!) {
 		sourceUrl
 		createdAt
 		updatedAt
+		tags(cursor: $tagsCursor) {
+			cursor {
+				next
+				previous
+			}
+			items {
+				tag
+				createdAt
+			}
+		}
+		releaseChannels(cursor: $channelsCursor) {
+			cursor {
+				next
+				previous
+			}
+			items {
+				name
+				tag
+			}
+		}
+		latest: tags(filter: {channel:STABLE}, cursor: {limit:1}) {
+			items {
+				tag
+			}
+		}
 	}
 }
 `
@@ -43427,6 +43658,8 @@ func GetOciRepo(
 	client_ graphql.Client,
 	organizationId string,
 	id string,
+	tagsCursor *scalars.Cursor,
+	channelsCursor *scalars.Cursor,
 ) (data_ *GetOciRepoResponse, err_ error) {
 	req_ := &graphql.Request{
 		OpName: "GetOciRepo",
@@ -43434,6 +43667,8 @@ func GetOciRepo(
 		Variables: &__GetOciRepoInput{
 			OrganizationId: organizationId,
 			Id:             id,
+			TagsCursor:     tagsCursor,
+			ChannelsCursor: channelsCursor,
 		},
 	}
 

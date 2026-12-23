@@ -155,19 +155,51 @@ type UpdateInput struct {
 	Attributes map[string]any
 }
 
-// Get retrieves a repository by ID (its name). It returns the repository's
-// metadata only. Tags and release channels are paginated collections; read
-// them with [Service.IterTags], [Service.GetTag] and
-// [Service.IterReleaseChannels].
-func (s *Service) Get(ctx context.Context, id string) (*OciRepo, error) {
-	resp, err := gen.GetOciRepo(ctx, s.client.GQLv2, s.client.Config.OrganizationID, id)
+// GetInput controls how much of a repository's tags and release channels
+// [Service.Get] fetches. Zero value fetches the server's default page size
+// (20) of each.
+type GetInput struct {
+	// TagsPageSize sets how many tags to fetch (1..100).
+	TagsPageSize int
+	// ChannelsPageSize sets how many release channels to fetch (1..100).
+	ChannelsPageSize int
+}
+
+// Get retrieves a repository by ID (its name) along with the first page of its
+// tags (newest version first) and release channels, sized by input. If either
+// list has more, the returned page's Next is non-empty; continue with
+// [Service.IterTags] or [Service.IterReleaseChannels], passing it as After.
+// LatestTag is always set when a stable release exists, regardless of paging.
+//
+// To read one exact version without paging, use [Service.GetTag].
+func (s *Service) Get(ctx context.Context, id string, input GetInput) (*OciRepo, error) {
+	resp, err := gen.GetOciRepo(ctx, s.client.GQLv2, s.client.Config.OrganizationID, id,
+		scalars.NewCursor(input.TagsPageSize, ""), scalars.NewCursor(input.ChannelsPageSize, ""))
 	if err != nil {
 		return nil, gql.ClassifyError(fmt.Errorf("get oci repo %s: %w", id, err))
 	}
 	if resp.OciRepo.Id == "" {
 		return nil, fmt.Errorf("get oci repo %s: %w", id, gql.ErrNotFound)
 	}
-	return toOciRepo(resp.OciRepo)
+	repo, err := toOciRepo(resp.OciRepo)
+	if err != nil {
+		return nil, err
+	}
+
+	for _, t := range resp.OciRepo.Tags.Items {
+		repo.Tags.Items = append(repo.Tags.Items, Tag{Tag: t.Tag, CreatedAt: t.CreatedAt})
+	}
+	repo.Tags.Next = resp.OciRepo.Tags.Cursor.Next
+	repo.Tags.Previous = resp.OciRepo.Tags.Cursor.Previous
+	for _, c := range resp.OciRepo.ReleaseChannels.Items {
+		repo.ReleaseChannels.Items = append(repo.ReleaseChannels.Items, ReleaseChannel{Name: c.Name, Tag: c.Tag})
+	}
+	repo.ReleaseChannels.Next = resp.OciRepo.ReleaseChannels.Cursor.Next
+	repo.ReleaseChannels.Previous = resp.OciRepo.ReleaseChannels.Cursor.Previous
+	if len(resp.OciRepo.Latest.Items) > 0 {
+		repo.LatestTag = resp.OciRepo.Latest.Items[0].Tag
+	}
+	return repo, nil
 }
 
 // Iter returns a lazy [iter.Seq2] over repositories matching input, fetching

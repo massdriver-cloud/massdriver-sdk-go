@@ -41,7 +41,7 @@ func TestGet(t *testing.T) {
 			},
 		}),
 	)
-	got, err := newService(gqlClient).Get(t.Context(), "aws-aurora-postgres")
+	got, err := newService(gqlClient).Get(t.Context(), "aws-aurora-postgres", ocirepos.GetInput{})
 	if err != nil {
 		t.Fatalf("Get: %v", err)
 	}
@@ -56,6 +56,48 @@ func TestGet(t *testing.T) {
 	}
 }
 
+func TestGet_FirstPageOfTagsAndChannels(t *testing.T) {
+	gqlClient := gqltest.NewClient(gqltest.RespondWithData(map[string]any{
+		"ociRepo": map[string]any{
+			"id":           "aws-aurora-postgres",
+			"name":         "aws-aurora-postgres",
+			"artifactType": "application/vnd.massdriver.bundle.v1+json",
+			"tags": map[string]any{
+				"cursor": map[string]any{"next": "tags-page-2"},
+				"items":  []map[string]any{{"tag": "0.3.0-dev.1"}, {"tag": "0.1.3"}},
+			},
+			"releaseChannels": map[string]any{
+				"cursor": map[string]any{},
+				"items":  []map[string]any{{"name": "latest", "tag": "0.1.3"}},
+			},
+			"latest": map[string]any{
+				"items": []map[string]any{{"tag": "0.1.3"}},
+			},
+		},
+	}))
+
+	got, err := newService(gqlClient).Get(t.Context(), "aws-aurora-postgres", ocirepos.GetInput{TagsPageSize: 2, ChannelsPageSize: 5})
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+	if len(got.Tags.Items) != 2 || got.Tags.Next != "tags-page-2" {
+		t.Errorf("Tags = %+v, want 2 items and Next=tags-page-2", got.Tags)
+	}
+	if len(got.ReleaseChannels.Items) != 1 || got.ReleaseChannels.Next != "" {
+		t.Errorf("ReleaseChannels = %+v, want 1 item and no Next", got.ReleaseChannels)
+	}
+	if got.LatestTag != "0.1.3" {
+		t.Errorf("LatestTag = %q, want 0.1.3 (newest stable, not the newest tag)", got.LatestTag)
+	}
+
+	reqs := gqlClient.Requests()
+	tagsCursor, _ := reqs[0].Variables["tagsCursor"].(map[string]any)
+	channelsCursor, _ := reqs[0].Variables["channelsCursor"].(map[string]any)
+	if tagsCursor["limit"] != float64(2) || channelsCursor["limit"] != float64(5) {
+		t.Errorf("cursors = %v / %v, want limits 2 and 5", reqs[0].Variables["tagsCursor"], reqs[0].Variables["channelsCursor"])
+	}
+}
+
 // TestGet_NotFound confirms the wrapper surfaces gql.ErrNotFound when the
 // API returns null for a missing repository (the schema's `ociRepo` field is
 // nullable, so a 404 manifests as a zero-valued struct on the wire).
@@ -65,7 +107,7 @@ func TestGet_NotFound(t *testing.T) {
 			"ociRepo": nil,
 		}),
 	)
-	_, err := newService(gqlClient).Get(t.Context(), "missing")
+	_, err := newService(gqlClient).Get(t.Context(), "missing", ocirepos.GetInput{})
 	if !errors.Is(err, gql.ErrNotFound) {
 		t.Errorf("err = %v, want it to wrap gql.ErrNotFound", err)
 	}

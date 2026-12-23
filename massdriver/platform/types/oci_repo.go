@@ -26,6 +26,14 @@ type OciRepo struct {
 	SourceURL    string         `json:"sourceUrl,omitempty" mapstructure:"sourceUrl"`
 	CreatedAt    time.Time      `json:"createdAt,omitzero" mapstructure:"createdAt"`
 	UpdatedAt    time.Time      `json:"updatedAt,omitzero" mapstructure:"updatedAt"`
+
+	// Tags and ReleaseChannels hold only the first page, populated by Get.
+	// A non-empty Next means more exist; continue with the ocirepos tag and
+	// release channel list methods, passing Next as After.
+	Tags            Page[OciRepoTag]            `json:"tags" mapstructure:"-"`
+	ReleaseChannels Page[OciRepoReleaseChannel] `json:"releaseChannels" mapstructure:"-"`
+	// LatestTag is the newest stable version, empty until one is published.
+	LatestTag string `json:"latestTag,omitempty" mapstructure:"-"`
 }
 
 // ArtifactType is the kind of artifact an [OciRepo] holds.

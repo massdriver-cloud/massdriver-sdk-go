@@ -45,7 +45,7 @@ func TestIntegration_OciRepos_CRUD(t *testing.T) {
 		t.Errorf("Create returned ID %q, want %q", created.ID, id)
 	}
 
-	got, err := c.OciRepos.Get(ctx, id)
+	got, err := c.OciRepos.Get(ctx, id, ocirepos.GetInput{})
 	if err != nil {
 		t.Fatalf("Get: %v", err)
 	}
@@ -68,7 +68,7 @@ func TestIntegration_OciRepos_CRUD(t *testing.T) {
 
 	// Subsequent Get should now return ErrNotFound — the SDK's
 	// not-found classification working end-to-end.
-	if _, err := c.OciRepos.Get(ctx, id); !errors.Is(err, gql.ErrNotFound) {
+	if _, err := c.OciRepos.Get(ctx, id, ocirepos.GetInput{}); !errors.Is(err, gql.ErrNotFound) {
 		t.Errorf("Get after Delete: got %v, want errors.Is(err, gql.ErrNotFound)", err)
 	}
 }
@@ -95,7 +95,7 @@ func TestIntegration_OciRepos_NotFoundClassification(t *testing.T) {
 	c := inttest.Client(t)
 	ctx := context.Background()
 
-	_, err := c.OciRepos.Get(ctx, "definitely-not-a-real-ocirepo-12345")
+	_, err := c.OciRepos.Get(ctx, "definitely-not-a-real-ocirepo-12345", ocirepos.GetInput{})
 	if !errors.Is(err, gql.ErrNotFound) {
 		t.Errorf("Get nonexistent: got %v, want errors.Is(err, gql.ErrNotFound)", err)
 	}
