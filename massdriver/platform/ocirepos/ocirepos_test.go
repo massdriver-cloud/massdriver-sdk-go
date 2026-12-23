@@ -1,7 +1,9 @@
 package ocirepos_test
 
 import (
+	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -41,7 +43,7 @@ func TestGet(t *testing.T) {
 			},
 		}),
 	)
-	got, err := newService(gqlClient).Get(t.Context(), "aws-aurora-postgres")
+	got, err := newService(gqlClient).Get(t.Context(), "aws-aurora-postgres", ocirepos.GetInput{})
 	if err != nil {
 		t.Fatalf("Get: %v", err)
 	}
@@ -56,78 +58,79 @@ func TestGet(t *testing.T) {
 	}
 }
 
-// TestGet_FollowsTagCursor guards against treating the first page of tags as
-// the whole set: the server pages tags, and callers resolve versions from them.
-func TestGet_FollowsTagCursor(t *testing.T) {
-	repo := func(tags map[string]any) map[string]any {
-		return map[string]any{
-			"ociRepo": map[string]any{
-				"id":           "aws-aurora-postgres",
-				"name":         "aws-aurora-postgres",
-				"artifactType": "application/vnd.massdriver.bundle.v1+json",
-				"tags":         tags,
+func TestGet_PagesOfTagsAndChannels(t *testing.T) {
+	gqlClient := gqltest.NewClient(gqltest.RespondWithData(map[string]any{
+		"ociRepo": map[string]any{
+			"id":           "aws-aurora-postgres",
+			"name":         "aws-aurora-postgres",
+			"artifactType": "application/vnd.massdriver.bundle.v1+json",
+			"tags": map[string]any{
+				"cursor": map[string]any{"next": "tags-page-3", "previous": "tags-page-1"},
+				"items":  []map[string]any{{"tag": "0.3.0-dev.1"}, {"tag": "0.1.3"}},
 			},
-		}
-	}
-	gqlClient := gqltest.NewClient(
-		gqltest.RespondWithData(repo(map[string]any{
-			"cursor": map[string]any{"next": "cursor-page-2"},
-			"items":  []map[string]any{{"tag": "0.3.0"}, {"tag": "0.2.0"}},
-		})),
-		gqltest.RespondWithData(repo(map[string]any{
-			"cursor": map[string]any{"next": "cursor-page-3"},
-			"items":  []map[string]any{{"tag": "0.1.4"}},
-		})),
-		gqltest.RespondWithData(repo(map[string]any{
-			"cursor": map[string]any{},
-			"items":  []map[string]any{{"tag": "0.1.3"}},
-		})),
-	)
+			"releaseChannels": map[string]any{
+				"cursor": map[string]any{},
+				"items":  []map[string]any{{"name": "latest", "tag": "0.1.3"}},
+			},
+			"latest": map[string]any{
+				"items": []map[string]any{{"tag": "0.1.3"}},
+			},
+		},
+	}))
 
-	got, err := newService(gqlClient).Get(t.Context(), "aws-aurora-postgres")
+	got, err := newService(gqlClient).Get(t.Context(), "aws-aurora-postgres", ocirepos.GetInput{TagsPageSize: 2, TagsAfter: "tags-page-1", ChannelsPageSize: 5})
 	if err != nil {
 		t.Fatalf("Get: %v", err)
 	}
-	want := []string{"0.3.0", "0.2.0", "0.1.4", "0.1.3"}
-	if len(got.Tags) != len(want) {
-		t.Fatalf("got %d tags, want %d", len(got.Tags), len(want))
+	if len(got.Tags.Items) != 2 || got.Tags.Next != "tags-page-3" || got.Tags.Previous != "tags-page-1" {
+		t.Errorf("Tags = %+v, want 2 items, Next=tags-page-3, Previous=tags-page-1", got.Tags)
 	}
-	for i, tag := range want {
-		if got.Tags[i].Tag != tag {
-			t.Errorf("Tags[%d] = %q, want %q", i, got.Tags[i].Tag, tag)
-		}
+	if len(got.ReleaseChannels.Items) != 1 || got.ReleaseChannels.Next != "" || got.ReleaseChannels.Previous != "" {
+		t.Errorf("ReleaseChannels = %+v, want 1 item and no cursors", got.ReleaseChannels)
+	}
+	if got.LatestTag != "0.1.3" {
+		t.Errorf("LatestTag = %q, want 0.1.3 (newest stable, not the newest tag)", got.LatestTag)
 	}
 
 	reqs := gqlClient.Requests()
-	if len(reqs) != 3 {
-		t.Fatalf("expected 3 requests, got %d", len(reqs))
+	tagsCursor, _ := reqs[0].Variables["tagsCursor"].(map[string]any)
+	channelsCursor, _ := reqs[0].Variables["channelsCursor"].(map[string]any)
+	if tagsCursor["limit"] != float64(2) || tagsCursor["next"] != "tags-page-1" {
+		t.Errorf("tagsCursor = %v, want limit 2 and next tags-page-1", reqs[0].Variables["tagsCursor"])
 	}
-	for i, wantCursor := range []string{"cursor-page-2", "cursor-page-3"} {
-		cursor, ok := reqs[i+1].Variables["cursor"].(map[string]any)
-		if !ok || cursor["next"] != wantCursor {
-			t.Errorf("request %d cursor = %v, want next=%s", i+2, reqs[i+1].Variables["cursor"], wantCursor)
-		}
-	}
-	if gqlClient.Pending() != 0 {
-		t.Errorf("Pending = %d, want 0", gqlClient.Pending())
+	if channelsCursor["limit"] != float64(5) || channelsCursor["next"] != nil {
+		t.Errorf("channelsCursor = %v, want limit 5 and no next", reqs[0].Variables["channelsCursor"])
 	}
 }
 
-func TestGet_RepeatedTagCursor(t *testing.T) {
-	page := gqltest.RespondWithData(map[string]any{
+// TestGet_EmptyRepo covers a repository with nothing published: no LatestTag,
+// and empty (not absent) pages, so JSON shows `items: []` as fetched.
+func TestGet_EmptyRepo(t *testing.T) {
+	gqlClient := gqltest.NewClient(gqltest.RespondWithData(map[string]any{
 		"ociRepo": map[string]any{
-			"id":           "aws-aurora-postgres",
-			"artifactType": "application/vnd.massdriver.bundle.v1+json",
-			"tags": map[string]any{
-				"cursor": map[string]any{"next": "stuck"},
-				"items":  []map[string]any{{"tag": "0.1.0"}},
-			},
+			"id":              "aws-aurora-postgres",
+			"artifactType":    "application/vnd.massdriver.bundle.v1+json",
+			"tags":            map[string]any{"cursor": map[string]any{}, "items": []any{}},
+			"releaseChannels": map[string]any{"cursor": map[string]any{}, "items": []any{}},
+			"latest":          map[string]any{"items": []any{}},
 		},
-	})
-	gqlClient := gqltest.NewClient(page, page, page)
+	}))
 
-	if _, err := newService(gqlClient).Get(t.Context(), "aws-aurora-postgres"); err == nil {
-		t.Fatal("Get: want error for a cursor that never advances, got nil")
+	got, err := newService(gqlClient).Get(t.Context(), "aws-aurora-postgres", ocirepos.GetInput{})
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+	if got.LatestTag != "" {
+		t.Errorf("LatestTag = %q, want empty", got.LatestTag)
+	}
+	b, err := json.Marshal(got)
+	if err != nil {
+		t.Fatalf("Marshal: %v", err)
+	}
+	for _, want := range []string{`"tags":{"items":[]}`, `"releaseChannels":{"items":[]}`} {
+		if !strings.Contains(string(b), want) {
+			t.Errorf("JSON %s missing %s", b, want)
+		}
 	}
 }
 
@@ -140,7 +143,7 @@ func TestGet_NotFound(t *testing.T) {
 			"ociRepo": nil,
 		}),
 	)
-	_, err := newService(gqlClient).Get(t.Context(), "missing")
+	_, err := newService(gqlClient).Get(t.Context(), "missing", ocirepos.GetInput{})
 	if !errors.Is(err, gql.ErrNotFound) {
 		t.Errorf("err = %v, want it to wrap gql.ErrNotFound", err)
 	}

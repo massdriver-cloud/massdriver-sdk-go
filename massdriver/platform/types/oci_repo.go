@@ -16,19 +16,26 @@ import "time"
 // from the latest published release; they are nil/empty until the repository
 // has at least one tag.
 type OciRepo struct {
-	ID              string                  `json:"id" mapstructure:"id"`
-	Name            string                  `json:"name" mapstructure:"name"`
-	Reference       string                  `json:"reference,omitempty" mapstructure:"reference"`
-	ArtifactType    ArtifactType            `json:"artifactType" mapstructure:"-"`
-	Attributes      map[string]any          `json:"attributes,omitempty" mapstructure:"attributes,omitempty"`
-	Description     string                  `json:"description,omitempty" mapstructure:"description"`
-	Icon            string                  `json:"icon,omitempty" mapstructure:"icon"`
-	SourceURL       string                  `json:"sourceUrl,omitempty" mapstructure:"sourceUrl"`
-	CreatedAt       time.Time               `json:"createdAt,omitzero" mapstructure:"createdAt"`
-	UpdatedAt       time.Time               `json:"updatedAt,omitzero" mapstructure:"updatedAt"`
-	Tags            []OciRepoTag            `json:"tags,omitempty" mapstructure:"-"`
-	ReleaseChannels []OciRepoReleaseChannel `json:"releaseChannels,omitempty" mapstructure:"-"`
-	LatestTag       string                  `json:"latestTag,omitempty" mapstructure:"-"`
+	ID           string         `json:"id" mapstructure:"id"`
+	Name         string         `json:"name" mapstructure:"name"`
+	Reference    string         `json:"reference,omitempty" mapstructure:"reference"`
+	ArtifactType ArtifactType   `json:"artifactType" mapstructure:"-"`
+	Attributes   map[string]any `json:"attributes,omitempty" mapstructure:"attributes,omitempty"`
+	Description  string         `json:"description,omitempty" mapstructure:"description"`
+	Icon         string         `json:"icon,omitempty" mapstructure:"icon"`
+	SourceURL    string         `json:"sourceUrl,omitempty" mapstructure:"sourceUrl"`
+	CreatedAt    time.Time      `json:"createdAt,omitzero" mapstructure:"createdAt"`
+	UpdatedAt    time.Time      `json:"updatedAt,omitzero" mapstructure:"updatedAt"`
+
+	// Tags (newest version first) and ReleaseChannels each hold one page,
+	// populated only by ocirepos.Get. A non-empty Next means more exist;
+	// pass it back to Get as TagsAfter or ChannelsAfter for the next page.
+	Tags            Page[OciRepoTag]            `json:"tags,omitzero" mapstructure:"-"`
+	ReleaseChannels Page[OciRepoReleaseChannel] `json:"releaseChannels,omitzero" mapstructure:"-"`
+	// LatestTag is the version the `latest` release channel resolves to: the
+	// newest stable version. Empty until one is published. Populated only by
+	// ocirepos.Get, independent of the page sizes.
+	LatestTag string `json:"latestTag,omitempty" mapstructure:"-"`
 }
 
 // ArtifactType is the kind of artifact an [OciRepo] holds.

@@ -56,6 +56,13 @@ func New(c *client.Client) *Service { return &Service{client: c} }
 // OciRepo is an OCI repository — alias of [types.OciRepo].
 type OciRepo = types.OciRepo
 
+// Tag is one published version in a repository — alias of [types.OciRepoTag].
+type Tag = types.OciRepoTag
+
+// ReleaseChannel is an auto-resolving version constraint on a repository —
+// alias of [types.OciRepoReleaseChannel].
+type ReleaseChannel = types.OciRepoReleaseChannel
+
 // SortField is the field a [Service.Iter] result can be ordered by.
 type SortField string
 
@@ -155,10 +162,36 @@ type UpdateInput struct {
 	Attributes map[string]any
 }
 
-// Get retrieves a repository by ID (its name), including every published
-// tag. The server pages tags, so Get follows the cursor until none remain.
-func (s *Service) Get(ctx context.Context, id string) (*OciRepo, error) {
-	resp, err := gen.GetOciRepo(ctx, s.client.GQLv2, s.client.Config.OrganizationID, id)
+// GetInput selects which page of a repository's tags and release channels
+// [Service.Get] returns. The zero value returns the first page of each at the
+// server's default size (20).
+type GetInput struct {
+	// TagsPageSize sets how many tags to return (1..100).
+	TagsPageSize int
+	// TagsAfter is the Tags.Next cursor from a previous Get, selecting the
+	// following page of tags. Empty returns the first page.
+	TagsAfter string
+	// ChannelsPageSize sets how many release channels to return (1..100).
+	ChannelsPageSize int
+	// ChannelsAfter is the ReleaseChannels.Next cursor from a previous Get,
+	// selecting the following page of release channels. Empty returns the
+	// first page.
+	ChannelsAfter string
+}
+
+// Get retrieves a repository by ID (its name) with one page of its tags
+// (newest version first) and one page of its release channels, as selected by
+// input. A non-empty Next on either page means more exist: call Get again
+// with it as TagsAfter or ChannelsAfter to walk them. LatestTag is set
+// whatever page is returned.
+//
+// To resolve one version or release channel to a tag, prefer the bundles or
+// resourcetypes Get with a `name@version` ID: the server resolves it in a
+// single request without paging.
+func (s *Service) Get(ctx context.Context, id string, input GetInput) (*OciRepo, error) {
+	resp, err := gen.GetOciRepo(ctx, s.client.GQLv2, s.client.Config.OrganizationID, id,
+		scalars.NewCursor(input.TagsPageSize, input.TagsAfter),
+		scalars.NewCursor(input.ChannelsPageSize, input.ChannelsAfter))
 	if err != nil {
 		return nil, gql.ClassifyError(fmt.Errorf("get oci repo %s: %w", id, err))
 	}
@@ -170,22 +203,22 @@ func (s *Service) Get(ctx context.Context, id string) (*OciRepo, error) {
 		return nil, err
 	}
 
-	after := resp.OciRepo.Tags.Cursor.Next
-	for after != "" {
-		page, perr := gen.ListOciRepoTags(ctx, s.client.GQLv2, s.client.Config.OrganizationID, id, scalars.NewCursor(0, after))
-		if perr != nil {
-			return nil, gql.ClassifyError(fmt.Errorf("list oci repo %s tags: %w", id, perr))
-		}
-		var tags []types.OciRepoTag
-		if derr := decode.Decode(page.OciRepo.Tags.Items, &tags); derr != nil {
-			return nil, fmt.Errorf("decode oci repo %s tags: %w", id, derr)
-		}
-		repo.Tags = append(repo.Tags, tags...)
-		next := page.OciRepo.Tags.Cursor.Next
-		if next == after {
-			return nil, fmt.Errorf("list oci repo %s tags: server returned cursor %q twice", id, after)
-		}
-		after = next
+	// Non-nil slices so a fetched-but-empty page marshals as `items: []`
+	// rather than being omitted like a page Get did not fetch.
+	repo.Tags.Items = make([]Tag, 0, len(resp.OciRepo.Tags.Items))
+	for _, t := range resp.OciRepo.Tags.Items {
+		repo.Tags.Items = append(repo.Tags.Items, Tag{Tag: t.Tag, CreatedAt: t.CreatedAt})
+	}
+	repo.Tags.Next = resp.OciRepo.Tags.Cursor.Next
+	repo.Tags.Previous = resp.OciRepo.Tags.Cursor.Previous
+	repo.ReleaseChannels.Items = make([]ReleaseChannel, 0, len(resp.OciRepo.ReleaseChannels.Items))
+	for _, c := range resp.OciRepo.ReleaseChannels.Items {
+		repo.ReleaseChannels.Items = append(repo.ReleaseChannels.Items, ReleaseChannel{Name: c.Name, Tag: c.Tag})
+	}
+	repo.ReleaseChannels.Next = resp.OciRepo.ReleaseChannels.Cursor.Next
+	repo.ReleaseChannels.Previous = resp.OciRepo.ReleaseChannels.Cursor.Previous
+	if len(resp.OciRepo.Latest.Items) > 0 {
+		repo.LatestTag = resp.OciRepo.Latest.Items[0].Tag
 	}
 	return repo, nil
 }
@@ -318,37 +351,14 @@ func toOciRepo(v any) (*OciRepo, error) {
 		return nil, fmt.Errorf("decode oci repo: %w", err)
 	}
 
-	// Second-pass unwrap of the paginated `tags.items` and
-	// `releaseChannels.items` envelopes into the type's flat slices. Get
-	// selects these; List doesn't. The artifactType is also normalized
-	// here because the platform returns it as either the enum name or
-	// the OCI media-type string depending on the resolver.
-	type tagsPage struct {
-		Items []types.OciRepoTag `mapstructure:"items"`
+	// The artifactType is normalized because the platform returns it as
+	// either the enum name or the OCI media-type string depending on the
+	// resolver.
+	var w struct {
+		ArtifactType string `mapstructure:"artifactType"`
 	}
-	type channelsPage struct {
-		Items []types.OciRepoReleaseChannel `mapstructure:"items"`
-	}
-	type wrapper struct {
-		ArtifactType    string        `mapstructure:"artifactType"`
-		Tags            *tagsPage     `mapstructure:"tags"`
-		ReleaseChannels *channelsPage `mapstructure:"releaseChannels"`
-	}
-	var w wrapper
 	if err := decode.Decode(v, &w); err == nil {
 		r.ArtifactType = normalizeArtifactType(w.ArtifactType)
-		if w.Tags != nil {
-			r.Tags = w.Tags.Items
-		}
-		if w.ReleaseChannels != nil {
-			r.ReleaseChannels = w.ReleaseChannels.Items
-			for _, ch := range w.ReleaseChannels.Items {
-				if ch.Name == "latest" {
-					r.LatestTag = ch.Tag
-					break
-				}
-			}
-		}
 	}
 	return &r, nil
 }
