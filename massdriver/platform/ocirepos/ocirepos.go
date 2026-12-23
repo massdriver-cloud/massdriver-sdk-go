@@ -194,11 +194,15 @@ func (s *Service) Get(ctx context.Context, id string, input GetInput) (*OciRepo,
 		return nil, err
 	}
 
+	// Non-nil slices so a fetched-but-empty page marshals as `items: []`
+	// rather than being omitted like a page Get did not fetch.
+	repo.Tags.Items = make([]Tag, 0, len(resp.OciRepo.Tags.Items))
 	for _, t := range resp.OciRepo.Tags.Items {
 		repo.Tags.Items = append(repo.Tags.Items, Tag{Tag: t.Tag, CreatedAt: t.CreatedAt})
 	}
 	repo.Tags.Next = resp.OciRepo.Tags.Cursor.Next
 	repo.Tags.Previous = resp.OciRepo.Tags.Cursor.Previous
+	repo.ReleaseChannels.Items = make([]ReleaseChannel, 0, len(resp.OciRepo.ReleaseChannels.Items))
 	for _, c := range resp.OciRepo.ReleaseChannels.Items {
 		repo.ReleaseChannels.Items = append(repo.ReleaseChannels.Items, ReleaseChannel{Name: c.Name, Tag: c.Tag})
 	}

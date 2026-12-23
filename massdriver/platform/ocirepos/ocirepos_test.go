@@ -1,7 +1,9 @@
 package ocirepos_test
 
 import (
+	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -63,7 +65,7 @@ func TestGet_PagesOfTagsAndChannels(t *testing.T) {
 			"name":         "aws-aurora-postgres",
 			"artifactType": "application/vnd.massdriver.bundle.v1+json",
 			"tags": map[string]any{
-				"cursor": map[string]any{"next": "tags-page-2"},
+				"cursor": map[string]any{"next": "tags-page-3", "previous": "tags-page-1"},
 				"items":  []map[string]any{{"tag": "0.3.0-dev.1"}, {"tag": "0.1.3"}},
 			},
 			"releaseChannels": map[string]any{
@@ -80,11 +82,11 @@ func TestGet_PagesOfTagsAndChannels(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Get: %v", err)
 	}
-	if len(got.Tags.Items) != 2 || got.Tags.Next != "tags-page-2" {
-		t.Errorf("Tags = %+v, want 2 items and Next=tags-page-2", got.Tags)
+	if len(got.Tags.Items) != 2 || got.Tags.Next != "tags-page-3" || got.Tags.Previous != "tags-page-1" {
+		t.Errorf("Tags = %+v, want 2 items, Next=tags-page-3, Previous=tags-page-1", got.Tags)
 	}
-	if len(got.ReleaseChannels.Items) != 1 || got.ReleaseChannels.Next != "" {
-		t.Errorf("ReleaseChannels = %+v, want 1 item and no Next", got.ReleaseChannels)
+	if len(got.ReleaseChannels.Items) != 1 || got.ReleaseChannels.Next != "" || got.ReleaseChannels.Previous != "" {
+		t.Errorf("ReleaseChannels = %+v, want 1 item and no cursors", got.ReleaseChannels)
 	}
 	if got.LatestTag != "0.1.3" {
 		t.Errorf("LatestTag = %q, want 0.1.3 (newest stable, not the newest tag)", got.LatestTag)
@@ -98,6 +100,37 @@ func TestGet_PagesOfTagsAndChannels(t *testing.T) {
 	}
 	if channelsCursor["limit"] != float64(5) || channelsCursor["next"] != nil {
 		t.Errorf("channelsCursor = %v, want limit 5 and no next", reqs[0].Variables["channelsCursor"])
+	}
+}
+
+// TestGet_EmptyRepo covers a repository with nothing published: no LatestTag,
+// and empty (not absent) pages, so JSON shows `items: []` as fetched.
+func TestGet_EmptyRepo(t *testing.T) {
+	gqlClient := gqltest.NewClient(gqltest.RespondWithData(map[string]any{
+		"ociRepo": map[string]any{
+			"id":              "aws-aurora-postgres",
+			"artifactType":    "application/vnd.massdriver.bundle.v1+json",
+			"tags":            map[string]any{"cursor": map[string]any{}, "items": []any{}},
+			"releaseChannels": map[string]any{"cursor": map[string]any{}, "items": []any{}},
+			"latest":          map[string]any{"items": []any{}},
+		},
+	}))
+
+	got, err := newService(gqlClient).Get(t.Context(), "aws-aurora-postgres", ocirepos.GetInput{})
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+	if got.LatestTag != "" {
+		t.Errorf("LatestTag = %q, want empty", got.LatestTag)
+	}
+	b, err := json.Marshal(got)
+	if err != nil {
+		t.Fatalf("Marshal: %v", err)
+	}
+	for _, want := range []string{`"tags":{"items":[]}`, `"releaseChannels":{"items":[]}`} {
+		if !strings.Contains(string(b), want) {
+			t.Errorf("JSON %s missing %s", b, want)
+		}
 	}
 }
 

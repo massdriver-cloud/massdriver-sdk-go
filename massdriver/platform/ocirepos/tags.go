@@ -34,10 +34,11 @@ func (s *Service) GetTag(ctx context.Context, repoID, version string) (*Tag, err
 	if resp.OciRepo.Id == "" {
 		return nil, fmt.Errorf("get oci repo %s tag %s: %w", repoID, version, gql.ErrNotFound)
 	}
-	for _, item := range resp.OciRepo.Tags.Items {
-		if item.Tag == version {
-			return &Tag{Tag: item.Tag, CreatedAt: item.CreatedAt}, nil
-		}
+	// The server filter matches the version exactly and returns at most one
+	// tag; trust it rather than re-comparing strings it may have normalized.
+	if len(resp.OciRepo.Tags.Items) == 0 {
+		return nil, fmt.Errorf("get oci repo %s tag %s: %w", repoID, version, gql.ErrNotFound)
 	}
-	return nil, fmt.Errorf("get oci repo %s tag %s: %w", repoID, version, gql.ErrNotFound)
+	item := resp.OciRepo.Tags.Items[0]
+	return &Tag{Tag: item.Tag, CreatedAt: item.CreatedAt}, nil
 }
