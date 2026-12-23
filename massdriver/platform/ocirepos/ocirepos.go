@@ -56,6 +56,13 @@ func New(c *client.Client) *Service { return &Service{client: c} }
 // OciRepo is an OCI repository — alias of [types.OciRepo].
 type OciRepo = types.OciRepo
 
+// Tag is one published version in a repository — alias of [types.OciRepoTag].
+type Tag = types.OciRepoTag
+
+// ReleaseChannel is an auto-resolving version constraint on a repository —
+// alias of [types.OciRepoReleaseChannel].
+type ReleaseChannel = types.OciRepoReleaseChannel
+
 // SortField is the field a [Service.Iter] result can be ordered by.
 type SortField string
 
@@ -178,7 +185,9 @@ type GetInput struct {
 // with it as TagsAfter or ChannelsAfter to walk them. LatestTag is set
 // whatever page is returned.
 //
-// To read one exact version, use [Service.GetTag].
+// To resolve one version or release channel to a tag, prefer the bundles or
+// resourcetypes Get with a `name@version` ID: the server resolves it in a
+// single request without paging.
 func (s *Service) Get(ctx context.Context, id string, input GetInput) (*OciRepo, error) {
 	resp, err := gen.GetOciRepo(ctx, s.client.GQLv2, s.client.Config.OrganizationID, id,
 		scalars.NewCursor(input.TagsPageSize, input.TagsAfter),

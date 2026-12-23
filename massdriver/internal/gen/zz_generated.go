@@ -17913,102 +17913,6 @@ type GetOciRepoResponse struct {
 // GetOciRepo returns GetOciRepoResponse.OciRepo, and is useful for accessing the field via an interface.
 func (v *GetOciRepoResponse) GetOciRepo() GetOciRepoOciRepo { return v.OciRepo }
 
-// GetOciRepoTagOciRepo includes the requested fields of the GraphQL type OciRepo.
-// The GraphQL type's documentation follows.
-//
-// An OCI repository in your organization's bundle catalog.
-//
-// An OCI repository is the container for all published versions of a single
-// infrastructure-as-code package. It is analogous to a Docker image repository
-// but for Massdriver bundles.
-//
-// Each repository has a unique `name` (e.g., `aws-aurora-postgres`) and contains:
-//
-// - **Tags** -- the individual published versions (`1.0.0`, `1.1.0`, `1.2.3`, etc.)
-// - **Release channels** -- auto-resolving version constraints (`latest`, `~1`, `~1.2`)
-// that always point to the newest matching tag
-//
-// To fetch a specific bundle version from a repository, use the `bundle` query
-// with a `BundleId` like `aws-aurora-postgres@1.2.3` or `aws-aurora-postgres@~1`.
-type GetOciRepoTagOciRepo struct {
-	Id string `json:"id"`
-	// Paginated list of published version tags in this repository.
-	//
-	// Each tag represents a single immutable bundle release. Defaults to newest
-	// version first (`version` descending).
-	Tags GetOciRepoTagOciRepoTagsOciRepoTagsPage `json:"tags"`
-}
-
-// GetId returns GetOciRepoTagOciRepo.Id, and is useful for accessing the field via an interface.
-func (v *GetOciRepoTagOciRepo) GetId() string { return v.Id }
-
-// GetTags returns GetOciRepoTagOciRepo.Tags, and is useful for accessing the field via an interface.
-func (v *GetOciRepoTagOciRepo) GetTags() GetOciRepoTagOciRepoTagsOciRepoTagsPage { return v.Tags }
-
-// GetOciRepoTagOciRepoTagsOciRepoTagsPage includes the requested fields of the GraphQL type OciRepoTagsPage.
-type GetOciRepoTagOciRepoTagsOciRepoTagsPage struct {
-	// A list of type oci_repo_tag.
-	Items []GetOciRepoTagOciRepoTagsOciRepoTagsPageItemsOciRepoTag `json:"items"`
-}
-
-// GetItems returns GetOciRepoTagOciRepoTagsOciRepoTagsPage.Items, and is useful for accessing the field via an interface.
-func (v *GetOciRepoTagOciRepoTagsOciRepoTagsPage) GetItems() []GetOciRepoTagOciRepoTagsOciRepoTagsPageItemsOciRepoTag {
-	return v.Items
-}
-
-// GetOciRepoTagOciRepoTagsOciRepoTagsPageItemsOciRepoTag includes the requested fields of the GraphQL type OciRepoTag.
-// The GraphQL type's documentation follows.
-//
-// A published version tag in an OCI repository.
-//
-// Each tag corresponds to a single bundle release. Tags are immutable -- once
-// a version is published, its contents cannot change. Development tags use
-// a `-dev.TIMESTAMP` suffix (e.g., `1.2.3-dev.20060102T150405Z`).
-type GetOciRepoTagOciRepoTagsOciRepoTagsPageItemsOciRepoTag struct {
-	// The semantic version string (e.g., `1.2.3` or `1.2.3-dev.20060102T150405Z`).
-	Tag string `json:"tag"`
-	// Timestamp when this version was published (UTC).
-	CreatedAt time.Time `json:"createdAt"`
-}
-
-// GetTag returns GetOciRepoTagOciRepoTagsOciRepoTagsPageItemsOciRepoTag.Tag, and is useful for accessing the field via an interface.
-func (v *GetOciRepoTagOciRepoTagsOciRepoTagsPageItemsOciRepoTag) GetTag() string { return v.Tag }
-
-// GetCreatedAt returns GetOciRepoTagOciRepoTagsOciRepoTagsPageItemsOciRepoTag.CreatedAt, and is useful for accessing the field via an interface.
-func (v *GetOciRepoTagOciRepoTagsOciRepoTagsPageItemsOciRepoTag) GetCreatedAt() time.Time {
-	return v.CreatedAt
-}
-
-// GetOciRepoTagResponse is returned by GetOciRepoTag on success.
-type GetOciRepoTagResponse struct {
-	// Fetch a single OCI repository by name.
-	//
-	// Returns the repository along with its nested `tags` and `releaseChannels`
-	// collections. Returns `null` with a `NOT_FOUND` error if the repository
-	// does not exist in your organization.
-	//
-	// ```graphql
-	// query {
-	// ociRepo(organizationId: "your-org-id", id: "aws-aurora-postgres") {
-	// id
-	// name
-	// artifactType
-	// tags(sort: { field: VERSION, order: DESC }) {
-	// items { tag createdAt }
-	// cursor { next }
-	// }
-	// releaseChannels(filter: { channel: STABLE }) {
-	// items { name tag }
-	// }
-	// }
-	// }
-	// ```
-	OciRepo GetOciRepoTagOciRepo `json:"ociRepo"`
-}
-
-// GetOciRepo returns GetOciRepoTagResponse.OciRepo, and is useful for accessing the field via an interface.
-func (v *GetOciRepoTagResponse) GetOciRepo() GetOciRepoTagOciRepo { return v.OciRepo }
-
 // GetOrganizationOrganization includes the requested fields of the GraphQL type Organization.
 // The GraphQL type's documentation follows.
 //
@@ -38811,22 +38715,6 @@ func (v *__GetOciRepoInput) GetTagsCursor() *scalars.Cursor { return v.TagsCurso
 // GetChannelsCursor returns __GetOciRepoInput.ChannelsCursor, and is useful for accessing the field via an interface.
 func (v *__GetOciRepoInput) GetChannelsCursor() *scalars.Cursor { return v.ChannelsCursor }
 
-// __GetOciRepoTagInput is used internally by genqlient
-type __GetOciRepoTagInput struct {
-	OrganizationId string `json:"organizationId"`
-	Id             string `json:"id"`
-	Version        string `json:"version"`
-}
-
-// GetOrganizationId returns __GetOciRepoTagInput.OrganizationId, and is useful for accessing the field via an interface.
-func (v *__GetOciRepoTagInput) GetOrganizationId() string { return v.OrganizationId }
-
-// GetId returns __GetOciRepoTagInput.Id, and is useful for accessing the field via an interface.
-func (v *__GetOciRepoTagInput) GetId() string { return v.Id }
-
-// GetVersion returns __GetOciRepoTagInput.Version, and is useful for accessing the field via an interface.
-func (v *__GetOciRepoTagInput) GetVersion() string { return v.Version }
-
 // __GetOrganizationInput is used internally by genqlient
 type __GetOrganizationInput struct {
 	OrganizationId string `json:"organizationId"`
@@ -43432,50 +43320,6 @@ func GetOciRepo(
 	}
 
 	data_ = &GetOciRepoResponse{}
-	resp_ := &graphql.Response{Data: data_}
-
-	err_ = client_.MakeRequest(
-		ctx_,
-		req_,
-		resp_,
-	)
-
-	return data_, err_
-}
-
-// The query executed by GetOciRepoTag.
-const GetOciRepoTag_Operation = `
-query GetOciRepoTag ($organizationId: ID!, $id: ID!, $version: Semver!) {
-	ociRepo(organizationId: $organizationId, id: $id) {
-		id
-		tags(filter: {version:$version}) {
-			items {
-				tag
-				createdAt
-			}
-		}
-	}
-}
-`
-
-func GetOciRepoTag(
-	ctx_ context.Context,
-	client_ graphql.Client,
-	organizationId string,
-	id string,
-	version string,
-) (data_ *GetOciRepoTagResponse, err_ error) {
-	req_ := &graphql.Request{
-		OpName: "GetOciRepoTag",
-		Query:  GetOciRepoTag_Operation,
-		Variables: &__GetOciRepoTagInput{
-			OrganizationId: organizationId,
-			Id:             id,
-			Version:        version,
-		},
-	}
-
-	data_ = &GetOciRepoTagResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(

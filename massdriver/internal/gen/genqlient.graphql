@@ -2364,18 +2364,6 @@ query GetOciRepo(
   }
 }
 
-query GetOciRepoTag($organizationId: ID!, $id: ID!, $version: Semver!) {
-  ociRepo(organizationId: $organizationId, id: $id) {
-    id
-    tags(filter: { version: $version }) {
-      items {
-        tag
-        createdAt
-      }
-    }
-  }
-}
-
 # @genqlient(for: "OciReposFilter.artifactType", omitempty: true)
 # @genqlient(for: "OciReposFilter.name", omitempty: true, pointer: true)
 # @genqlient(for: "OciReposFilter.createdAt", omitempty: true, pointer: true)
